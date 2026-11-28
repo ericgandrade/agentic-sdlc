@@ -242,7 +242,7 @@ Methodology, every scorecard and the audits: [research](docs/research/) · [resu
 | Evidence marked stale | A file changed after the test run. Run the commands again (`dod-gate`); old output never counts |
 | A check blocks a correct change | Ask for a waiver (owner ≠ requester, expiry ≤ 30 days). Never delete the check |
 | An extension was refused | `ext-check --json` names the rule; see the [extension interface](skills/agentic-sdlc/references/extension-interface.md) |
-| Upgrading from 3.0 | Follow [upgrading.md](skills/agentic-sdlc/references/upgrading.md) |
+| Upgrading from an earlier version | Follow [upgrading.md](skills/agentic-sdlc/references/upgrading.md) |
 
 ## Learn more
 

@@ -607,7 +607,7 @@ Curated skill collections (source: `bundles.json`):
 
 ### Orchestration Skills
 
-#### agent-skill-discovery (v1.1.0)
+#### agent-skill-discovery (v2.1.0)
 Dual-scope discovery: scans installed resources globally + current repository resources locally. Works across all 8 platforms. Detects MCP servers, agents, skills, plugins.
 
 #### agent-skill-orchestrator (v2.2.0)
