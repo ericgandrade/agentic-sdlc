@@ -1,5 +1,6 @@
 """Shared utilities for skill-creator scripts."""
 
+import json
 from pathlib import Path
 
 
@@ -45,3 +46,13 @@ def parse_skill_md(skill_path: Path) -> tuple[str, str, str]:
         i += 1
 
     return name, description, content
+
+
+def load_eval_set(path) -> list:
+    """Load a trigger eval set: a JSON list, or an object with a "queries" list."""
+    data = json.loads(Path(path).read_text())
+    if isinstance(data, dict):
+        data = data.get("queries")
+    if not isinstance(data, list):
+        raise ValueError(f"{path}: expected a list of queries or an object with a 'queries' list")
+    return data

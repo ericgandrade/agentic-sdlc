@@ -8,15 +8,16 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXIT, InputError, parseArgs, report, run } from './lib/cli.mjs';
-import { normalize } from './lib/md.mjs';
+import { findSection, normalize } from './lib/md.mjs';
 
-export const INTERFACE_VERSION = '1.0.0';
+export const INTERFACE_VERSION = '1.1.0';
 
 // kind → extension point. The point's marker `<!-- ext:<point> -->` sits in the core file it extends.
 export const POINTS = Object.freeze({
   'review-lens': 'review.lenses',
   'dod-check': 'dod.checks',
   template: 'templates',
+  agent: 'agents',
 });
 
 const HELP = `Usage: node ext-check.mjs [--dir <dir>] [--team <dir>] [--core <skill-dir>] [--point <id>] [--json] [--help]
@@ -26,10 +27,12 @@ Validates every extension (<dir>/<name>/extension.json) against extension interf
   --team   team extensions (default: "extensions.team" in .agentic-sdlc/config.json); project wins on a name clash
   --core   the agentic-sdlc skill directory whose markers are checked (default: the directory above this
            script when it holds SKILL.md; otherwise the built-in point list)
-  --point  list only the extensions attached to review.lenses, dod.checks or templates
+  --point  list only the extensions attached to review.lenses, dod.checks, templates or agents
 Both directories must be inside the current repository. Rules: EX01 interface missing or not ^x.y.z ·
 EX02 interface incompatible · EX03 unknown kind · EX04 entry missing · EX05 extension point not in core
-or not matching the kind · EX06 sha256 missing or mismatched · EX07 name or version missing.
+or not matching the kind · EX06 sha256 missing or mismatched · EX07 name or version missing ·
+EX08 agent brief without "# Agent — <role>", ## Reads, ## Tools, ## Never or a one-line trigger ·
+EX09 agent brief that grants push, merge, deploy, approval or sign-off, or drops a core Never item.
 Exit codes: 0 every extension valid (or none) · 1 a rule failed · 2 malformed JSON or a directory outside the repository.`;
 
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -64,16 +67,68 @@ function filesUnder(dir) {
   return out;
 }
 
-// Points whose marker appears in the core skill's references/ or templates/ files.
+// Points whose marker appears in the core skill's references/ or templates/ files, the core template
+// names and the core agent briefs (stem → text).
 function corePoints(coreDir) {
   const found = new Set();
   const templates = new Set();
+  const agents = new Map();
   for (const f of [...filesUnder(join(coreDir, 'references')), ...filesUnder(join(coreDir, 'templates'))]) {
     for (const m of readFileSync(f, 'utf8').matchAll(/<!--\s*ext:([a-z.]+)\s*-->/g)) found.add(m[1]);
   }
   const tdir = join(coreDir, 'templates');
   if (existsSync(tdir)) for (const name of readdirSync(tdir)) templates.add(name);
-  return { found, templates };
+  const adir = join(coreDir, 'agents');
+  if (existsSync(adir)) for (const name of readdirSync(adir)) if (name.endsWith('.md')) agents.set(name.slice(0, -3), readFileSync(join(adir, name), 'utf8'));
+  return { found, templates, agents };
+}
+
+// Core agent brief names (agents/*.md). Used when the core skill directory is absent (a vendored copy):
+// an extension with one of these names overrides a core agent whose Never list cannot be compared here.
+export const CORE_AGENTS = Object.freeze(['analyst', 'architect', 'developer', 'planner', 'product-manager', 'release-engineer',
+  'reviewer', 'scrum-master', 'security-auditor', 'sre', 'tech-writer', 'test-engineer', 'ux-designer']);
+
+// Agent briefs (kind agent). Authority the core reserves for humans; an extension never grants it.
+// A grant is a verb phrase: push anything, merge a PR or branch, deploy, approve, give or record a sign-off.
+// References such as "present the plan for the Design sign-off" or "merge findings" are not grants.
+const AUTHORITY = new RegExp([
+  String.raw`\bpush(es|ing)?\b`,
+  String.raw`\bmerg(e|es|ing)\s+(the\s+|a\s+|this\s+)?(pr|pull\s+request|merge\s+request|mr|branch|changes?|into|to)\b`,
+  String.raw`\bgit\s+merge\b`,
+  String.raw`\bdeploy(s|ing)?\b`,
+  String.raw`\bapprov(e|es|ing)\b`,
+  String.raw`\b(give|gives|giving|grant|grants|record|records|issue|issues)\s+(the\s+|a\s+|an\s+)?([\w-]+\s+)?sign[- ]?offs?\b`,
+  String.raw`\bsigns?\s+off\b`,
+].join('|'), 'i');
+const NEGATED = /\b(no|not|never|nor|cannot)\b|n't\b|^requests?\b/i;
+const items = (body) => normalize(body).split('\n')
+  .flatMap((l) => l.replace(/^\s*[-*]\s+/, '').split(/\s+·\s+|;\s+/))
+  .map((t) => t.trim()).filter(Boolean);
+const bullets = (body) => normalize(body).split('\n')
+  .filter((l) => /^\s*[-*]\s+/.test(l)).map((l) => l.replace(/^\s*[-*]\s+/, '').replace(/\s+/g, ' ').trim());
+
+// EX08 shape and EX09 authority checks on an agent brief. `coreBrief`: the core brief it overrides (text),
+// null when it overrides a core agent that is not readable here, undefined for a new agent.
+function checkAgent(text, trigger, coreBrief, fail) {
+  const missing = [];
+  if (!/^# Agent\s+[—-]\s+\S/m.test(normalize(text))) missing.push('"# Agent — <role>"');
+  for (const s of ['Reads', 'Tools', 'Never']) if (!findSection(text, s, { level: 2 })) missing.push(`## ${s}`);
+  if (typeof trigger !== 'string' || !trigger.trim() || /[\r\n]/.test(trigger)) missing.push('a one-line manifest "trigger"');
+  if (missing.length) fail('EX08', `agent brief lacks ${missing.join(', ')}`);
+
+  const grants = ['May do', 'Tools'].flatMap((s) => items(findSection(text, s, { level: 2 })?.body ?? ''))
+    .filter((t) => AUTHORITY.test(t) && !NEGATED.test(t));
+  if (grants.length) fail('EX09', `grants authority the core reserves for humans: "${grants[0]}"`);
+  const never = findSection(text, 'Never', { level: 2 });
+  if (!never || coreBrief === null) return;
+  if (coreBrief !== undefined) {
+    const have = new Set(bullets(never.body));
+    const dropped = bullets(findSection(coreBrief, 'Never', { level: 2 })?.body ?? '').filter((b) => !have.has(b));
+    if (dropped.length) fail('EX09', `drops the core Never item "${dropped[0]}"`);
+  } else {
+    const lacking = ['push', 'merge', 'deploy'].filter((w) => !new RegExp(`\\b${w}`, 'i').test(never.body));
+    if (lacking.length) fail('EX09', `## Never must keep the authority rule (no ${lacking.join(', ')})`);
+  }
 }
 
 function readManifest(path) {
@@ -110,11 +165,21 @@ function validate(folder, layer, cwd, core) {
     fail('EX06', 'sha256 does not match the entry file; review the change and re-pin');
   }
 
+  let coreBrief;
+  if (m.kind === 'agent') {
+    if (core.points) coreBrief = core.points.agents.get(String(m.name));
+    else if (CORE_AGENTS.includes(String(m.name))) coreBrief = null;
+  }
+  if (m.kind === 'agent' && entryOk) checkAgent(readFileSync(entryPath, 'utf8'), m.trigger, coreBrief, fail);
+
   const ext = {
     name: m.name, version: m.version, kind: m.kind, attachesTo: m.attachesTo, layer,
     entry: entryPath ? relative(cwd, entryPath).split(sep).join('/') : null, overrides: [],
+    ...(m.kind === 'agent' && typeof m.trigger === 'string' ? { trigger: m.trigger } : {}),
+    valid: errors.length === 0,
   };
   if (m.kind === 'template' && entryOk && core.points?.templates.has(String(m.entry).split('/').pop())) ext.overrides.push('core');
+  if (coreBrief !== undefined) ext.overrides.push('core');
   return { ext, errors };
 }
 
@@ -187,7 +252,8 @@ export async function main(argv = process.argv.slice(2), out = process.stdout) {
   const lines = [`ext-check: interface ${r.interface} · core ${r.core} · extensions: ${r.count}`];
   for (const e of r.extensions) {
     const over = e.overrides.length ? ` (overrides ${e.overrides.join(', ')})` : '';
-    lines.push(`  ${e.attachesTo} · ${e.name}@${e.version} · ${e.layer} · ${e.entry}${over}`);
+    const trig = e.trigger ? ` · trigger: ${e.trigger}` : '';
+    lines.push(`  ${e.attachesTo} · ${e.name}@${e.version} · ${e.layer} · ${e.entry}${over}${trig}`);
   }
   for (const m of r.missingMarkers) lines.push(`FAIL core marker missing: <!-- ext:${m} -->`);
   for (const e of r.errors) lines.push(`FAIL ${e.rule} ${e.extension}: ${e.message}`);

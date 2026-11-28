@@ -1,6 +1,6 @@
 # Agentic SDLC — Agent Index
 
-Thirteen agents, named by function. Each agent file in `agents/` is a self-contained brief (≤ 600 words): what it reads, what it never sees, its skills, what it may do, what it never does, its tool list and its report. Load an agent file only when dispatching that agent. Core agents run on their stages; specialists run only when their trigger fires, so the Quick path stays at four roles.
+Thirteen agents, named by function. Each agent file in `agents/` is a self-contained brief (≤ 600 words): Reads, Never sees, skills, May do, Never, Tools, report. Load an agent file only when dispatching that agent. Core agents run on their stages; specialists and <!-- ext:agents --> extension agents (`ext-check --point agents --json`) only on their trigger, so Quick stays at four roles.
 
 | Agent | File | Kind | Stages | Dispatched by | Tool profile | Returns |
 |---|---|---|---|---|---|---|

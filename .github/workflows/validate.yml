@@ -85,6 +85,11 @@ jobs:
       - run: node skills/agentic-sdlc/scripts/budget-check.mjs skills/agentic-sdlc
       - run: node skills/agentic-sdlc/scripts/budget-check.mjs skills/agentic-sdlc --default-path
       - run: node skills/agentic-sdlc/scripts/ext-check.mjs --dir skills/agentic-sdlc/examples/extensions
+      - run: node skills/agentic-sdlc/scripts/eval-check.mjs
+      - run: node skills/agentic-sdlc/scripts/ext-shims.mjs --check
+      - name: skill-creator runner tests (python unittest)
+        working-directory: skills/skill-creator
+        run: PYTHONPATH=. python3 -m unittest discover -s scripts/tests -t .
 
   validate-package:
     name: Validate npm Package

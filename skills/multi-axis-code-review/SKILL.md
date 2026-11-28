@@ -78,7 +78,7 @@ Verify L1's findings at once (Step 6 procedure). L1 with ≥ 1 confirmed Critica
 
 ### Step 4 — Stage 2: L2, L3, L4
 
-Dispatch all three in fresh contexts, in parallel when the platform runs concurrent subagents, else one after another. Do not read any result until all are dispatched. No subagents → three separate passes, each from a cleared context with only that lens's package, each labelled `self-review`.
+Run `node <scripts>/review-route.mjs` (exit ≠ 0 → dispatch nothing; a human fixes `review.secondModel`). Dispatch all three in fresh contexts, in parallel when the platform runs concurrent subagents, else in turn; a lens routed to a second model runs there (`../agentic-sdlc/references/platforms.md` §5) with `model: <id>` on its findings and Lenses row. Read no result before all are dispatched. No subagents → a `self-review` pass per lens (Step 3).
 
 Each lens returns `Ln-k · file:line-range · cause · statement · evidence · proposed: <severity>`, the list of checks performed (also when it found nothing), and a **Declined to judge** list (behaviour considered and set aside, one line each with the reason; `none` when empty).
 
@@ -93,25 +93,11 @@ When every dispatched lens has returned:
 3. Keep one finding per collision with the highest proposed severity, every lens that raised it (`L2, L4`) and the most specific evidence. Record each collision on one line (`L3-1 + L4-2 → F-1`).
 4. Number merged findings `F-1..n`. IDs are never renumbered or reused across rounds. A raw finding missing from every merged row → merge incomplete → no verdict.
 
-Severity is not ranked across axes: each finding is rated on its own definition, and the summary names the worst finding per axis, never one overall winner.
-
 ### Step 6 — Verify, then rate
 
-Re-check every merged finding against the code at the reviewed SHA before any severity is final (`references/triage-and-routing.md` §Verify):
+Re-check every merged finding against the code at the reviewed SHA before any severity is final: result `confirmed`, `not reproduced` or `declined to judge`, with the evidence and effect in `../agentic-sdlc/references/review.md` §3 (methods: `references/triage-and-routing.md` §Verify). Every item from a lens's Declined to judge list is either verified here or recorded that way.
 
-- `confirmed` — a failing command output, or the cited code line plus the violated AC, rule or checklist item.
-- `not reproduced` — what was tried and its result; closed, no severity.
-- `declined to judge` — the reason (domain knowledge, production data, legal judgement); no severity; becomes a question in the Review guide. Every item from a lens's Declined to judge list is either verified here or recorded this way.
-
-Only confirmed findings get a severity, from `../agentic-sdlc/references/review.md` §3:
-
-| Severity | Definition | Effect |
-|---|---|---|
-| **Critical** | An AC is violated, data is lost or corrupted, a security weakness is exploitable, a secret is exposed, or the DoD is red | Blocks Test and Release sign-off; never deferred |
-| **Important** | Correct today but fragile or misleading (missing negative test, test anti-pattern, design rule broken, ADR still `Proposed`, missing dependency note) | Fixed, or deferred only with owner acceptance and a follow-up issue |
-| **Minor** | Readability or convention not enforced by a linter | Deferred list |
-
-Rating rules: two severities fit → take the higher. Grade by effect on the user, not by whether the spec mentioned the case ("the spec was silent" never lowers a rating). L3 findings take the checklist's `Severity if FAIL` as the floor; shown exploitable by a command → Critical. A finding the plan itself mandates is still rated by the rubric and labelled `plan-mandated` with cause `plan`; the plan does not grade its own defects. The Reviewer never runs the full suite to verify a claim the Verification table already covers; it runs one focused command per specific doubt.
+Only confirmed findings get a severity (Critical · Important · Minor), with the definitions, effects, tie-break and L3 floor of `review.md` §3. Two more rules: grade by effect on the user, not by whether the spec mentioned the case ("the spec was silent" never lowers a rating); a finding the plan itself mandates is still rated by the rubric and labelled `plan-mandated` with cause `plan` (the plan does not grade its own defects). The Reviewer never runs the full suite to verify a claim the Verification table already covers; it runs one focused command per specific doubt.
 
 ### Step 7 — Route each confirmed finding by root cause
 
@@ -128,7 +114,7 @@ Rating rules: two severities fit → take the higher. Grade by effect on the use
 
 ### Step 8 — Verdict and record
 
-1. **Default NO-GO.** GO requires all of: every AC has a fresh passing Verification row or a waived `CANNOT_VERIFY`; the Trace has no orphans; 0 open Critical (each `fixed`, or `rejected` with the human reviewer's ruling recorded); every other confirmed finding has a disposition (Important deferred only with owner acceptance); every required lens ran or is waived.
+1. **Default NO-GO.** GO requires all of: every AC has a fresh passing Verification row (`evidence check` exit 0) or a waived `CANNOT_VERIFY`; the Trace has no orphans; 0 open Critical (each `fixed`, or `rejected` with the human reviewer's ruling recorded); every other confirmed finding has a disposition (Important deferred only with owner acceptance); every required lens ran or is waived.
 2. **Write the PR sections** per `../agentic-sdlc/templates/pr-body.md`: Lenses table (context, every check performed, findings raised, status), Findings table (one row per F-n), Rounds row, and the GO conditions. No praise, no statements about the author's effort. "LGTM" or GO without the per-lens check list is treated as NO-GO. Without a PR host the record is `specs/NNN-slug/review.md` (Quick: `docs/reviews/<issue>.md`) with the same sections.
 3. **Record the round.** When a run exists (`<scripts>` = `.agentic-sdlc/bin/` when vendored, else `skills/agentic-sdlc/scripts/`; lookup order in skill `executing-plans` Step 0):
    ```bash
@@ -213,7 +199,7 @@ Only after a GO verdict (`references/test-signoff-prep.md`):
 | `prompts/axis-adversarial.md` | Step 4: building the L4 package (diff only) |
 | `prompts/re-review.md` | Step 9: scoped re-review of a fix delta |
 | `references/triage-and-routing.md` | Steps 5–8: merging, verification methods, rating examples, routing and the cascade, record formats |
-| `references/weakened-bar-guard.md` | Step 0.6 and Step 9.5: scan commands, legitimacy test, severities |
+| `references/weakened-bar-guard.md` §Scan, §Legitimacy test, §Severity | Step 0.6 and Step 9.5: scan commands, legitimacy test, severities (§Example on doubt) |
 | `references/receive-mode.md` | Developer receiving findings; disputes; rejected Critical rulings |
 | `references/test-signoff-prep.md` | Step 10: Review guide, risk ordering, question writing, the sign-off request |
 | `../agentic-sdlc/references/review.md` | Contract check whenever a bound, format or severity is in doubt |

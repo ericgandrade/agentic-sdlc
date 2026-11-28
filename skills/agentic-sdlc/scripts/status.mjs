@@ -9,6 +9,7 @@ import { EXIT, InputError, parseArgs, report, run } from './lib/cli.mjs';
 import { fingerprint, headSha, isRepo, log, refsFromMessage, topLevel } from './lib/git.mjs';
 import { findSection, normalize, parseTables, readMarkdownFile } from './lib/md.mjs';
 import { approvalState, readPlanTasks, specApproval } from './run-ledger.mjs';
+import { checkExtensions } from './ext-check.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 // Data files sit in the skill's references/; a vendored copy in .agentic-sdlc/bin/ keeps them next to itself.
@@ -21,8 +22,10 @@ reads the AGENTS.md block, specs/*/spec.md, approvals, plan.md, commits (Refs: T
 record (## Verification), release notes and retro records. Prints the state, its evidence (file:line) and
 at most 3 next steps.
   --next   print only the next-step lines (stage skills end with it)
-  --topic  print a help topic: blocked, resume, path, approvals, extensions
-Exit codes: 0 state detected · 2 an artifact is unparsable (state UNKNOWN) or the topic is unknown.`;
+  --topic  print a help topic: blocked, resume, path, approvals, extensions (extensions also lists the
+           installed ones from ext-check: point, name@version, layer, overrides, refused with their rule)
+Exit codes: 0 state detected · 2 an artifact is unparsable (state UNKNOWN), an extension.json is malformed
+or the topic is unknown.`;
 
 // Router row order: the earliest open stage wins across spec folders.
 const RANK = { NO_BLOCK: 1, NO_SPEC: 2, SPEC_UNAPPROVED: 3, PLAN_MISSING: 4, PLAN_UNAPPROVED: 5, TASKS_OPEN: 6, PR_WITHOUT_EVIDENCE: 7, RELEASED_WITHOUT_RETRO: 8, RETRO_ACTIONS_OPEN: 9, NOTHING_OPEN: 10 };
@@ -202,6 +205,33 @@ function helpTopic(name) {
   return `## ${sec.title}\n${sec.body.trim()}`;
 }
 
+// Live list for the extensions topic: { lines, code }.
+function installedExtensions(cwd = process.cwd()) {
+  const root = isRepo(cwd) ? topLevel(cwd) : resolve(cwd);
+  let r;
+  try {
+    r = checkExtensions({ cwd: root });
+  } catch (e) {
+    if (!(e instanceof InputError)) throw e;
+    return { lines: [`Installed: unreadable — ${e.message}`], code: EXIT.INPUT };
+  }
+  const ok = r.extensions.filter((e) => e.valid);
+  const refused = r.extensions.filter((e) => !e.valid);
+  const lines = [`Installed (ext-check, interface ${r.interface}): ${ok.length || 'none'}`];
+  for (const e of ok) {
+    const over = e.overrides.length ? ` · overrides ${e.overrides.join(', ')}` : '';
+    lines.push(`  ${e.attachesTo} · ${e.name}@${e.version} · ${e.layer}${over}${e.trigger ? ` · trigger: ${e.trigger}` : ''}`);
+  }
+  if (refused.length) {
+    lines.push(`Refused: ${refused.length} (not loaded)`);
+    for (const e of refused) {
+      for (const err of r.errors.filter((x) => x.extension === e.name)) lines.push(`  ${err.rule} ${e.name}@${e.version ?? '?'} · ${e.layer}: ${err.message}`);
+    }
+  }
+  for (const m of r.missingMarkers) lines.push(`Core marker missing: <!-- ext:${m} -->`);
+  return { lines, code: EXIT.PASS };
+}
+
 function nextLines(r) {
   const head = `Agentic SDLC · ${r.state}${r.item ? ` · ${r.item}` : ''}`;
   return [
@@ -219,7 +249,10 @@ export async function main(argv = process.argv.slice(2), out = process.stdout) {
   }
   if (flags.topic !== undefined) {
     out.write(helpTopic(flags.topic) + '\n');
-    return EXIT.PASS;
+    if (String(flags.topic).toLowerCase() !== 'extensions') return EXIT.PASS;
+    const live = installedExtensions();
+    out.write('\n' + live.lines.join('\n') + '\n');
+    return live.code;
   }
   let r;
   let code = EXIT.PASS;

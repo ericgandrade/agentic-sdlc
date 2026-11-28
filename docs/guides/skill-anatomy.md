@@ -118,7 +118,7 @@ skills/agentic-sdlc/
   agents/             # 13 functional agent briefs (scrum-master.md, analyst.md, ... sre.md)
   references/         # normative rules loaded on demand (lifecycle, governance, paths, artifacts, quickstart, ...)
   templates/          # artifact templates (spec, ux, plan, PR body, release notes, runbook, CI, ...)
-  scripts/            # dependency-free Node >= 18 checks: spec-lint, plan-graph, preflight, run-ledger, budget-check, status, doctor, dod-gate, ext-check
+  scripts/            # dependency-free Node >= 18 checks and helpers: spec-lint, plan-graph, preflight, run-ledger, dod-gate, evidence, approval-check, trace-check, path-score, guard, status, doctor, ext-check, ext-shims, customize, metrics, run-driver, review-route, release-gate, audit-export, eval-check, budget-check (references/module-index.md)
     lib/              #   shared helpers
     test/             #   node --test suites and fixtures
   examples/

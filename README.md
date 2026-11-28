@@ -1,9 +1,9 @@
 <h1 align="center">The Agentic SDLC Method</h1>
 
-<p align="center"><b>v3.1.0</b> · Open source · MIT · Works in Claude Code, GitHub Copilot, Codex, Cursor, Gemini and 3 more tools</p>
+<p align="center"><b>v3.2.0</b> · Open source · MIT · Works in Claude Code, GitHub Copilot, Codex, Cursor, Gemini and 3 more tools</p>
 
 <p align="center">
-  <img alt="Version 3.1.0" src="https://img.shields.io/badge/version-3.1.0-blue.svg">
+  <img alt="Version 3.2.0" src="https://img.shields.io/badge/version-3.2.0-blue.svg">
   <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-green.svg">
   <img alt="23 skills" src="https://img.shields.io/badge/skills-23-brightgreen.svg">
   <img alt="8 AI tools" src="https://img.shields.io/badge/AI%20tools-8-1d3fbf.svg">
@@ -190,7 +190,7 @@ Bundles and the full catalog: [skills library](docs/skills-library.md).
 | The agent loops on the same failure | Numeric limits (3 red-green tries, 5 build-test rounds, 3 review rounds), then a person decides |
 | Every change gets the same heavy process | Three paths sized by size and risk |
 
-The rules are backed by dependency-free Node scripts with 195 automated tests: `spec-lint`, `plan-graph`, `preflight`, `run-ledger`, `dod-gate`, `status`, `doctor`, `ext-check` and `budget-check`. The same checks run in CI from the day a team adopts the method. Without Node, the method runs from the Markdown rules, and the pull request says so (`enforcement: prompt-only`).
+The rules are backed by dependency-free Node scripts, among them `spec-lint` and `plan-graph` (spec and plan), `evidence` and `trace-check` (proof per criterion), `approval-check` (sign-offs), `guard` (what an agent may not do) and `doctor` (setup), all covered by hundreds of automated tests. The same checks run in CI from the day a team adopts the method. Without Node, the method runs from the Markdown rules, and the pull request says so (`enforcement: prompt-only`).
 
 ## How it compares
 
@@ -242,7 +242,7 @@ Methodology, every scorecard and the audits: [research](docs/research/) · [resu
 | Evidence marked stale | A file changed after the test run. Run the commands again (`dod-gate`); old output never counts |
 | A check blocks a correct change | Ask for a waiver (owner ≠ requester, expiry ≤ 30 days). Never delete the check |
 | An extension was refused | `ext-check --json` names the rule; see the [extension interface](skills/agentic-sdlc/references/extension-interface.md) |
-| Upgrading from 3.0 | Follow [upgrading.md](skills/agentic-sdlc/references/upgrading.md) |
+| Upgrading from an earlier version | Follow [upgrading.md](skills/agentic-sdlc/references/upgrading.md) |
 
 ## Learn more
 
@@ -281,4 +281,4 @@ MIT. Ideas adapted from other open-source projects are credited in [THIRD_PARTY_
 
 ---
 
-*Version 3.1.0 | November 2026*
+*Version 3.2.0 | November 2026*

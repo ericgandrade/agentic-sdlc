@@ -1,10 +1,10 @@
 # Fresh-Run Protocol
 
-Load at Step 4. Portable forms for the loop *fingerprint → run → capture → fingerprint → record*, defined by `../../agentic-sdlc/references/verification.md` §4. When `scripts/evidence.mjs` exists in the installed agentic-sdlc version, `evidence record` and `evidence check` replace this file; until then this is the procedure.
+Load at Step 4. Portable forms for the loop *fingerprint → run → capture → fingerprint → record*, defined by `../../agentic-sdlc/references/verification.md` §4. When `scripts/evidence.mjs` exists in the installed agentic-sdlc version (v3.2.0 and later), `evidence record` and `evidence check` replace this file; without it this is the procedure.
 
 ## 1. Fingerprint
 
-The fingerprint is the first 12 hex characters of a SHA-256 over the git index plus the content of every modified or untracked file, excluding `.agentic-sdlc/evidence/**`. The function is `fingerprint()` in the agentic-sdlc helper library. Use the file-URL form below; it works with relative and absolute paths on macOS, Linux and Windows:
+The fingerprint is the first 12 hex characters of a SHA-256 over the git index plus the content of every modified or untracked file, excluding `.agentic-sdlc/evidence/**` and `.agentic-sdlc/audit/**`. The function is `fingerprint()` in the agentic-sdlc helper library. Use the file-URL form below; it works with relative and absolute paths on macOS, Linux and Windows:
 
 ```bash
 node --input-type=module -e "const {pathToFileURL}=await import('node:url'); const m=await import(pathToFileURL(process.argv[1]).href); console.log(m.fingerprint().short)" "skills/agentic-sdlc/scripts/lib/git.mjs"
@@ -68,13 +68,13 @@ A snapshot test that rewrites its own snapshot during the run is a broken verifi
 ## 5. Row record
 
 ```markdown
-| AC-4 | AT-4a, AT-4b `AC-4 more than 50,000 matching rows returns 422 and no partial file` | `npx vitest run server/test/routes/reports/export.test.ts -t "AC-4"` | 0 | `b7e2a91c04d5` | 2026-11-25T09:43:02-03:00 | Reviewer |
+| AC-4 | AT-4a, AT-4b `AC-4 more than 50,000 matching rows returns 422 and no partial file` | `npx vitest run server/test/routes/reports/export.test.ts -t "^AC-4(?![0-9])"` | 0 | `b7e2a91c04d5` | 2026-11-25T09:43:02-03:00 | Reviewer |
 ```
 
 Excerpt block entry:
 
 ```text
-$ npx vitest run server/test/routes/reports/export.test.ts -t "AC-4"   # ID: AC-4 · fingerprint b7e2a91c04d5
+$ npx vitest run server/test/routes/reports/export.test.ts -t "^AC-4(?![0-9])"   # ID: AC-4 · fingerprint b7e2a91c04d5
  ✓ … > AC-4 more than 50,000 matching rows returns 422 and no partial file 812ms
  ✓ … > AC-4 exactly 50,000 matching rows exports 50,000 data rows 1904ms
  Test Files  1 passed (1)

@@ -73,8 +73,8 @@ Build the **gate matrix**; every row ends with a required check name:
 |---|---|---|---|---|
 | `agentic-sdlc/dod` | every PR, push to default | `sdlc-dod` block read from the base branch | any key exits ≠ 0; coverage < `coverage_min`; key missing | date + PR |
 | `agentic-sdlc/spec` | every PR | `spec-lint --check-approval` on each spec folder touched or named on the PR `Spec:` line | exit 1 (AP04 void hash, WV05 expired waiver, missing sign-off) | |
-| `agentic-sdlc/approvals` | every PR | `plan-graph --check --check-approval` (+ `approval-check --pr`† when vendored) | stale `graph.json`, plan approved against another spec hash | |
-| `agentic-sdlc/trace` | every PR | `trace-check`† when vendored | — (warning only until vendored; not required yet) | |
+| `agentic-sdlc/approvals` | every PR | `plan-graph --check --check-approval`; `approval-check --pr --author` | stale `graph.json`, plan approved against another spec hash, stale or invalid sign-off, approver = PR author | |
+| `agentic-sdlc/trace` | every PR | `trace-check --pr` on each spec folder with a `plan.md` (warns and passes while not vendored) | any orphan, unanchored AC filter, zero-test run, ops reading due (TR01–TR15) | |
 | Existing project checks | as today | unchanged | as today | |
 
 Rules:
@@ -105,7 +105,7 @@ Settings on the default branch (commands and GitLab/Azure DevOps equivalents in 
 | Include administrators | on | No silent bypass |
 | Force push, branch deletion | off | Evidence and rollback depend on history |
 
-Full-path items need two human reviewers (governance §5). Branch protection is repository-wide: set 2 when most work is Full; otherwise keep 1 and have the Reviewer confirm the second approval in the Test sign-off until `approval-check --pr`† enforces it.
+Full-path items need two human reviewers (governance §5). Branch protection is repository-wide: set 2 when most work is Full; otherwise keep 1 and have the Reviewer confirm the second approval in the Test sign-off (`approval-check` counts two Test approvers only in a no-host review record).
 
 Changing repository settings is an admin action outside the diff. Present the exact commands with the before/after JSON, ask the repository admin (usually the Tech Lead) for an explicit "yes", **end the turn**, run them only after the yes in a later turn. Never lower an existing stricter setting. No admin rights → the manual fallback in `references/branch-protection.md` §5: a settings request issue for an admin, `Enforcement: prompt-only` stays, every PR carries the banner `enforcement: prompt-only — approvals are not system-enforced on this repository`, status `DONE_WITH_CONCERNS`.
 
@@ -160,6 +160,7 @@ Fill `templates/rollback-rehearsal.md`:
 3. Run the spec's rollback command; run the verify command. Paste command, output, exit code and ISO timestamp for each; time the rollback against the strategy's target.
 4. Confirm the flag reads `off` in the production configuration before stage 1 (R4).
 5. Force the spec's alert condition in staging, or use the monitoring tool's test-fire of the same rule; record fire time and receipt time in the owner's channel; receipt must be ≤ 5 min after fire (R5).
+6. Run `node ../agentic-sdlc/scripts/release-gate.mjs plan specs/NNN-slug/spec.md` (vendored: `.agentic-sdlc/bin/`). It prints the stages, watch windows, threshold and rollback command the rollout will use; paste it into §Rollout. Exit 2 (Alert, Rollout or Rollback command cannot drive a rollout) → `NEEDS_CONTEXT` back to Specify.
 
 Bounds from release-ops: rehearsal ≤ 7 days old and on the same SHA as R1, else repeat. Rollback slower than its target → Important finding, presented to the Release Owner as a residual risk. Rollback fails or verify fails → NO-GO, `BLOCKED`, route the cause to Build (code) or Specify (wrong command). No staging → R3 and R5 are `CANNOT_VERIFY`; proceed only under an accept-risk waiver signed by the Release Owner (owner ≠ requester, expiry ≤ 30 days, follow-up issue to create staging).
 
@@ -178,6 +179,8 @@ At the end of each stage's watch window, read every threshold signal and decide 
 | 3 | 100% | 24 h, then close | same | same |
 
 A spec stage with another exposure maps to the first row with equal or higher exposure (5% → row 2) and watches for the longer window.
+
+**Gate command.** Decide each stage with `release-gate check specs/NNN-slug/spec.md --stage <n> --reading-file <reading.json> --baseline <7-day value> --started <stage start> --log <release-notes.md> --command '<deploy command>'`: exit 0 advance (`closed` on the last stage), 3 hold, 1 roll back now, 2 unparsable input (no decision: keep the exposure and fix the reading). It judges the spec alert metric, the baseline limit, the alert state, events and gaps; p95 when the alert is not a latency metric, and open SEV1/SEV2, stay with the stage reader. Automated rollout: `../agentic-sdlc/templates/ci/deploy-canary.yml` runs one job per stage in the `production` environment (Release Owner approves each, including 100%), polls the metric through the project's query, calls `release-gate check`, and on exit 1 runs the spec's rollback and verify commands and fails the run.
 
 **Hold** — never advance, never roll back yet — when the decision cannot be made from data: the watch window has not elapsed; the signal reported fewer than 100 requests or events in the window; a gap in the signal longer than 5 minutes; the dashboard or alert rule is unreachable. A hold extends the window; at 2 × the stage minimum still undecided → present the Release Owner a choice (roll back, the default, or stay at the current exposure with a recorded reason) and end the turn. Hold is never a way to wait out a breach: a threshold exceeded during a hold is a roll back.
 
@@ -254,3 +257,5 @@ Report with the contract from `../agentic-sdlc/references/agents.md`:
 - `prompts/gate-attacker.md` — Step 5: independent pass that tries to get a bad change past each gate.
 - `prompts/stage-reader.md` — Step 8: fresh-context advance/hold/roll back decision from raw readings.
 - `templates/rollback-rehearsal.md` — Step 7: the rehearsal record pasted into the release notes.
+- `../agentic-sdlc/scripts/release-gate.mjs` — Steps 7 and 8: canary plan from the spec; advance (0), hold (3) or roll back (1) per stage; Deploy log row.
+- `../agentic-sdlc/templates/ci/deploy-canary.yml` — Steps 4 and 8: GitHub Actions canary with metric-triggered rollback.

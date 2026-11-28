@@ -72,6 +72,15 @@ The Agentic SDLC keeps the strongest idea of the classic V-model — every defin
 
 All text is original; mechanism IDs and precedents are listed in `docs/research/gap-closure/architect-report.md`.
 
+## What's New in 2.3.0
+
+- Gates as scripts on the Standard path: `evidence.mjs` (AC evidence on the current fingerprint), `approval-check.mjs` and `audit-export.mjs` (sign-offs, SO01–SO10), `trace-check.mjs` (AC → task → commit → test → PR → release notes → ops, CI job `agentic-sdlc/trace`). GO and the Test sign-off require evidence, trace and CI green.
+- Host-enforced authority guard: `guard.mjs` hooks and host config templates in `templates/host-config/`; `doctor` reports each host `enforced` or `prompt-only`.
+- `path-score.mjs` with `examples/paths/`, `metrics.mjs`, `run-driver.mjs`, token telemetry in `run-ledger usage`, `review-route.mjs`, `eval-check.mjs`, `release-gate.mjs` with `templates/ci/deploy-canary.yml`.
+- Extension interface 1.1.0: `agents` point, EX08–EX09, `ext-shims.mjs`, `customize.mjs`, `status.mjs --topic extensions`.
+- Token diet: section-anchored loading and `references/module-index.md`; default path 120,907 → 112,385 proxy tokens, budget locked at 112,478.
+- Upgrade notes: `references/upgrading.md` §3.2.0.
+
 ## What's New in 2.2.0
 
 - `status.mjs`: the router's Step 0 as a script (state, file:line evidence, at most 3 next steps from `references/next-steps.json`; `--next`, `--topic`). Every stage skill closes with `status.mjs --next`.
@@ -97,10 +106,10 @@ All text is original; mechanism IDs and precedents are listed in `docs/research/
 
 | Field | Value |
 |-------|-------|
-| Version | 2.2.0 |
+| Version | 2.3.0 |
 | Author | Eric Andrade |
 | Created | 2026-11-19 |
-| Updated | 2026-11-27 |
+| Updated | 2026-11-28 |
 | Platforms | GitHub Copilot CLI, Claude Code, OpenAI Codex, OpenCode, Gemini CLI, Antigravity, Cursor IDE, AdaL CLI |
 | Category | orchestration |
 | Tags | agentic-sdlc, sdlc, spec-driven, ai-agents, human-in-the-loop, traceability, workflow, router |

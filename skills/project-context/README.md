@@ -40,6 +40,11 @@ Not for writing ADRs (`senior-solution-architect`), installing CI and branch pro
 - "Agents keep adding ts-ignore — write a quality bar."
 - "Record this mistake so it doesn't happen again."
 
+## What's New in 1.4.0
+
+- Step 7c: setup, adopt and upgrade write the host guard config for the host on the `Platform:` line from `templates/host-config/` (Claude Code deny rules plus the `guard.mjs` hooks; Codex, OpenCode, Gemini CLI, Copilot CLI); Antigravity, Cursor and AdaL are recorded as `permissions: prompt-only`.
+- `permissions: enforced` is written only after `doctor` check 6 reports the host `enforced`.
+
 ## What's New in 1.3.0
 
 - Step 7b: setup and adopt install the day-1 CI gates (`agentic-sdlc/dod`, `spec`, `approvals`, `security.yml`, CODEOWNERS) with write access only; branch protection stays in week 3.
@@ -92,10 +97,10 @@ Script vendoring with `VERSION` and `SHA256SUMS`, the four-parser DoD format and
 
 | Field | Value |
 |-------|-------|
-| Version | 1.3.0 |
+| Version | 1.4.0 |
 | Author | Eric Andrade |
 | Created | 2026-11-19 |
-| Updated | 2026-11-27 |
+| Updated | 2026-11-28 |
 | Platforms | GitHub Copilot CLI, Claude Code, OpenAI Codex, OpenCode, Gemini CLI, Antigravity, Cursor IDE, AdaL CLI |
 | Category | development |
 | Tags | agentic-sdlc, agents-md, claude-md, definition-of-done, constraints, glossary, adoption, context-engineering |

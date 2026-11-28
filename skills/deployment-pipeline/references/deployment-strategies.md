@@ -54,6 +54,8 @@ else:
     ADVANCE (stage 3: CLOSE after 24 h)
 ```
 
+`../../agentic-sdlc/scripts/release-gate.mjs` runs this procedure for the spec's alert metric: `plan` derives the stages and windows from spec §Release & observability; `check` exits 0 advance or close, 3 hold, 1 roll back, 2 unparsable input. `../../agentic-sdlc/templates/ci/deploy-canary.yml` calls it once per poll in each stage job and runs the spec's rollback and verify commands on exit 1.
+
 Roll back wins over hold: a threshold exceeded on partial data is still a breach. Advance requires every signal named in the spec; a signal not on the dashboard is a hold, not a pass.
 
 Worked example (baseline written before stage 1: error rate 0.42%, p95 310 ms):
@@ -70,7 +72,7 @@ A flag-only change flipped straight to 100% uses stage 3 (24 h watch). A spec st
 
 ## 5. Deploy log rows
 
-One row per stage and per hold extension in release notes §Deploy log: start (ISO), end (ISO), command, error rate, p95, alert, decision. Decision values: `advance`, `hold — <reason>`, `rolled back + incident #n`, `closed`. Readings come from the dashboard or query named in the spec, pasted with the query and timestamp; a number typed from memory is not evidence.
+One row per stage and per hold extension in release notes §Deploy log: start (ISO), end (ISO), command, error rate, p95, alert, decision. Decision values: `advance`, `hold — <reason>`, `rolled back + incident #n`, `closed`. `release-gate check --log <release-notes.md> --command '<cmd>'` appends the row (`incident pending` until `--incident <n>` is known). Readings come from the dashboard or query named in the spec, pasted with the query and timestamp; a number typed from memory is not evidence.
 
 ## 6. Error budget (optional)
 

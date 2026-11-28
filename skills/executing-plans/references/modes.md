@@ -1,6 +1,6 @@
 # Execution Modes — Dispatch, Attention and Enforcement
 
-Load this file in Step 0 when choosing how to run the plan, when a run switches mode mid-flight, and whenever the platform cannot start subagents. Every mode runs the same task cycle (`../../agentic-sdlc/references/tdd.md` per task, `../../agentic-sdlc/references/loops.md` per failure); modes change **who** holds the context and **who** writes the ledger, never the bounds, the evidence rule or the approvals.
+Load this file in Step 0 when choosing how to run the plan, when a run switches mode mid-flight, and whenever the platform cannot start subagents. Every mode runs the same task cycle (`../../agentic-sdlc/references/tdd.md` per task, `../../agentic-sdlc/references/loops.md` per failure).
 
 Paths in this file are relative to `skills/executing-plans/references/`; the stage contract lives in `../../agentic-sdlc/`.
 
@@ -12,7 +12,7 @@ Paths in this file are relative to `skills/executing-plans/references/`; the sta
 | **Attention** | `attended` · `unattended` | The human's words ("run unattended") plus the entry checks in §4 | `attended` |
 | **Enforcement** | `enforced` · `prompt-only` | Node ≥ 18 and the scripts found in Step 0 | `enforced` when both are present |
 
-The three combine freely except: unattended requires enforced; parallel tasks require subagent dispatch and attended attention (`parallel-tasks.md` §1).
+Modes change **who** holds the context and **who** writes the ledger, never the bounds, the evidence rule or the approvals. The three combine freely except: unattended requires enforced; parallel tasks require subagent dispatch and attended attention (`parallel-tasks.md` §1).
 
 Record the choice in the first progress line and in the PR body header: `Mode: subagent · attended · enforced (run r1)`.
 
@@ -67,6 +67,7 @@ Load `../../agentic-sdlc/references/autonomous.md` in full before the first unat
 | Budgets | 15 tasks · 5 build-test rounds per task · 4 active hours · 300 agent turns · tokens when configured; lowered, never raised |
 | Never | Push, merge, rebase the base branch, deploy, release, tag, read secrets, install globally, weaken a check |
 | End | `run-ledger finish` → `DONE` (exit 0) · `BLOCKED` (exit 1) · `NEEDS_HUMAN` (exit 3); the human pushes and opens the PR |
+| Across sessions | Run the queue with `run-driver.mjs start --plan … --run <id>`, which starts one fresh session per task. The driver judges each session from the ledger, git and the DoD gate, never acknowledges a halt and never pushes (`autonomous.md` §9) |
 
 Per-task review in unattended mode runs as in attended mode (subagent or labelled self-review pass); a review-fix bound is a halt `loop-bound` like any other breaker.
 

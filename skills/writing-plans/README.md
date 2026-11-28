@@ -1,6 +1,6 @@
 # writing-plans
 
-Design stage of the Agentic SDLC. Turns an approved spec into `specs/NNN-slug/plan.md`: a task graph of vertical slices (`| ID | Title | AC | Blocked by | Files | Size |`), self-contained task subsections with fixed interfaces and red-green-refactor steps, an impact section from the code map, a dependencies note and risks. `plan-graph` validates the graph and writes `graph.json`; a 12-check self-review, a two-way AC ↔ task coverage check, a task-brief dry run and a fresh-context plan review run before the Tech Lead's Design sign-off, which is bound to the plan hash and the spec hash.
+Design stage of the Agentic SDLC. Turns an approved spec into `specs/NNN-slug/plan.md`: a task graph of vertical slices (`| ID | Title | AC | Blocked by | Files | Size | Adds |`, with a `## Decisions` row for each task that adds a component, data model or integration), self-contained task subsections with fixed interfaces and red-green-refactor steps, an impact section from the code map, a dependencies note and risks. `plan-graph` validates the graph and writes `graph.json`; a 12-check self-review, a two-way AC ↔ task coverage check, a task-brief dry run and a fresh-context plan review run before the Tech Lead's Design sign-off, which is bound to the plan hash and the spec hash.
 
 ## When to use
 
@@ -28,6 +28,10 @@ Not for: writing the spec (`spec-driven-development`), choosing between options 
 - "plan-graph says UNCOVERED_AC: AC-4 — fix the plan."
 - "Plan renaming `customer_id` to `account_id` across the monorepo."
 - "No spec — write a plan for moving the worker from cron to a queue; we run it tomorrow in a fresh session."
+
+## What's New in v3.3
+
+- **Decisions on Standard** — a seventh task column `Adds` (`component`, `data model`, `integration` or `—`) and a `## Decisions` section (`D-n` rows; on Full each links an ADR). `plan-graph` fails a marked task with no decision row; a plan without the column only warns `DECISIONS_UNKNOWN`.
 
 ## What's New in v3.2
 
@@ -101,10 +105,10 @@ Credits kept from earlier versions: Superpowers `writing-plans` (bite-sized TDD 
 
 | Field | Value |
 |-------|-------|
-| Version | 3.2.0 |
+| Version | 3.3.0 |
 | Author | Eric Andrade |
 | Created | 2026-02-20 |
-| Updated | 2026-11-24 |
+| Updated | 2026-11-28 |
 | Platforms | GitHub Copilot CLI, Claude Code, OpenAI Codex, OpenCode, Gemini CLI, Antigravity, Cursor IDE, AdaL CLI |
 | Category | planning |
 | Tags | agentic-sdlc, planning, implementation-plan, task-graph, task-breakdown, vertical-slices, design-sign-off, tdd |

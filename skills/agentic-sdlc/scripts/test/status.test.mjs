@@ -1,6 +1,7 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -145,6 +146,35 @@ test('CLI: --json, --next and --topic', () => {
   assert.equal(t.code, 0);
   assert.match(t.stdout, /blocked/i);
   assert.equal(exec(dir, '--topic', 'nope').code, 2);
+});
+
+test('--topic extensions appends the installed extensions from ext-check, with overrides and refused ones', () => {
+  const dir = repo('no-spec');
+  const sha = (t) => createHash('sha256').update(t, 'utf8').digest('hex');
+  const ext = (layerDir, name, text, extra = {}) => {
+    write(dir, `${layerDir}/${name}/lens.md`, text);
+    write(dir, `${layerDir}/${name}/extension.json`, JSON.stringify({ name, version: '0.1.0', interface: '^1.0.0', kind: 'review-lens',
+      entry: 'lens.md', attachesTo: 'review.lenses', sha256: sha(text), ...extra }));
+  };
+  const none = exec(dir, '--topic', 'extensions');
+  assert.equal(none.code, 0, none.stderr);
+  assert.match(none.stdout, /^## extensions/m);
+  assert.match(none.stdout, /Installed \(ext-check, interface \d+\.\d+\.\d+\): none/);
+  ext('.agentic-sdlc/extensions', 'demo-lens', '# Lens\n');
+  ext('team-ext', 'demo-lens', '# Team\n');
+  ext('.agentic-sdlc/extensions', 'bad-lens', '# Bad\n', { sha256: sha('other') });
+  write(dir, '.agentic-sdlc/config.json', JSON.stringify({ extensions: { team: 'team-ext' } }));
+  const t = exec(dir, '--topic', 'extensions');
+  assert.equal(t.code, 0, t.stderr);
+  assert.match(t.stdout, /Installed \(ext-check, interface [\d.]+\): 1/);
+  assert.match(t.stdout, /review\.lenses · demo-lens@0\.1\.0 · project · overrides team/);
+  assert.match(t.stdout, /Refused: 1/);
+  assert.match(t.stdout, /EX06 bad-lens/);
+  write(dir, '.agentic-sdlc/extensions/demo-lens/extension.json', '{"name": ');
+  const bad = exec(dir, '--topic', 'extensions');
+  assert.equal(bad.code, 2);
+  assert.match(bad.stdout, /^## extensions/m);
+  assert.match(bad.stdout, /malformed extension\.json/);
 });
 
 test('next-steps.json: at most 3 recommendations per state, and every skill exists under skills/', () => {

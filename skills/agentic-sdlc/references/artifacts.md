@@ -34,15 +34,16 @@ Decision rule: 1 existing convention found → map the artifacts below onto it a
 │   ├── run-ledger.jsonl               # run ledger archived by run-ledger finish
 │   ├── handoff.md                     # stage hand-off / resume pointer
 │   ├── review.md                      # review record without a PR host (pr-body sections, Test sign-off)
-│   ├── trace.md                       # † written by trace-check
-│   └── ops.md                         # † indicator readings and incidents after release
+│   ├── trace.md                       # written by trace-check --write
+│   └── ops.md                         # indicator readings and incidents after release
 └── .agentic-sdlc/
     ├── bin/  VERSION  SHA256SUMS      # vendored scripts (project-context setup)
-    ├── config.json                    # project overrides (budgets read by run-ledger); never touched by upgrades
+    ├── config.json                    # overrides (budgets, review.secondModel); never touched by upgrades
     ├── runs/<id>/                     # run-ledger + preflight: ledger.jsonl, preflight.json, result.json
     ├── runs/preflight.json            # preflight without --run
-    ├── evidence/ledger.jsonl          # † fingerprint-bound evidence records (evidence)
-    ├── metrics/history.jsonl          # † (metrics)
+    ├── evidence/ledger.jsonl          # fingerprint-bound evidence records (evidence)
+    ├── audit/                         # audit-export bundles (JSON + CSV)
+    ├── metrics/history.jsonl          # metrics history (metrics.mjs)
     └── doctor.json                    # doctor
 ../<repo>-sdlc-<id>/                   # unattended run worktree on branch sdlc/NNN-<id> (run-ledger start)
 ```
@@ -74,16 +75,17 @@ Quick-path items create no `specs/` folder: the issue holds the acceptance test 
 | `plan.md` | `specs/NNN-slug/` | `templates/plan.md` | Design · Planner | Standard, Full | `plan-graph` |
 | `graph.json` | `specs/NNN-slug/` | generated | Design · `plan-graph --write` | Standard, Full | `plan-graph --check` |
 | `codemap.md` | `docs/` | `templates/codemap.md` | Discover (adoption) · `project-context` | brownfield repos | `doctor` (age ≤ 90 days) |
-| `acceptance-tests.md` | `specs/NNN-slug/` | `templates/acceptance-tests.md` | after Design sign-off · Test Engineer | Standard, Full | `trace-check`† |
-| PR body (review record) | pull request; no PR host → `specs/NNN-slug/review.md` (Quick: `docs/reviews/<issue>.md`) | `templates/pr-body.md` | Build · Developer; Test · Reviewer | all paths | `approval-check --pr`†, `trace-check`† |
+| `acceptance-tests.md` | `specs/NNN-slug/` | `templates/acceptance-tests.md` | after Design sign-off · Test Engineer | Standard, Full | `trace-check` |
+| PR body (review record) | pull request; no PR host → `specs/NNN-slug/review.md` (Quick: `docs/reviews/<issue>.md`) | `templates/pr-body.md` | Build · Developer; Test · Reviewer | all paths | `approval-check --pr`, `trace-check` |
 | Run ledger | `.agentic-sdlc/runs/<id>/ledger.jsonl`; archived to `specs/NNN-slug/run-ledger.jsonl` | generated | Build · `run-ledger start` … `finish` | every `executing-plans` run | `run-ledger status`, `check` |
 | Preflight record | `.agentic-sdlc/runs/<id>/preflight.json` | generated | Build · `preflight` | every `executing-plans` run | `preflight` exit code |
+| Driver state and report | main checkout `.agentic-sdlc/runs/<id>/`: `queue.json`, `journal.jsonl`, `report.md`, `report.json`; lock `.agentic-sdlc/runs/driver.lock` | generated | Build · `run-driver` | unattended runs across sessions | `run-driver status` |
 | Run worktree | `../<repo>-sdlc-<id>` on `sdlc/NNN-<id>` | generated | Build · `run-ledger start --mode unattended` | unattended runs | `preflight` (isolation) |
-| Project config | `.agentic-sdlc/config.json` | — (`budgets` keys, `references/autonomous.md` §4) | Discover · `project-context` | when budgets differ from the defaults | `run-ledger start` |
-| Evidence ledger | `.agentic-sdlc/evidence/ledger.jsonl` | generated | Build, Test · `evidence record`† | all paths | `evidence check`† |
+| Project config | `.agentic-sdlc/config.json` | — (`budgets`: `references/autonomous.md` §4; `review.secondModel`: `platforms.md` §5) | Discover · `project-context` | budgets lowered; second review model | `run-ledger start`, `review-route` |
+| Evidence ledger | `.agentic-sdlc/evidence/ledger.jsonl` | generated | Build, Test · `evidence record` | all paths | `evidence check` |
 | Release notes | release / `CHANGELOG.md`; neither → `specs/NNN-slug/release-notes.md` (Quick: `docs/releases/<issue>.md`) | `templates/release-notes.md` | Release · Release Engineer | production releases | release checklist |
 | Runbook | `docs/runbooks/<service>.md` | `templates/runbook.md` | Release · Release Engineer | operated behaviour changes; always on Full | Release NO-GO when "last verified" > 90 days |
-| Ops record | `specs/NNN-slug/ops.md` | `templates/ops-record.md` | Operate · SRE | released Standard/Full items | `trace-check`† (reading ≤ 14 days) |
+| Ops record | `specs/NNN-slug/ops.md` | `templates/ops-record.md` | Operate · SRE | released Standard/Full items | `trace-check` (reading ≤ 14 days) |
 | Postmortem | `docs/postmortems/` | `templates/postmortem.md` | Operate · SRE | SEV1/SEV2 incidents | due ≤ 5 business days |
 | Retro record | `docs/retros/` | `templates/retro.md` | Operate · Scrum Master + SRE | all paths (Quick batched) | `status.mjs` (missing retro) |
 | Handoff | `specs/NNN-slug/handoff.md` | `references/phase-boundaries.md` §Handoff | any stage end | when context is cleared or work changes hands | Step 0 state detection |
@@ -98,15 +100,8 @@ Planned files, marked † where other files name them. The router Module Index l
 
 | File | Target | Purpose | Manual fallback |
 |---|---|---|---|
-| `scripts/path-score.mjs`† | v3.3.0 | Path score | `references/paths.md` §Score rubric by hand |
-| `scripts/evidence.mjs`† | v3.2.0 | Evidence ledger | Paste command, exit code and fingerprint into the PR Verification table (`references/verification.md`) |
-| `scripts/trace-check.mjs`† | v3.2.0 | Trace table, `trace.md`, ops reading age | Fill the PR Trace table: every AC has ≥ 1 task, commit and passing test (`references/verification.md` §Trace) |
-| `scripts/approval-check.mjs`† | v3.2.0 | Test sign-off binding in CI | `spec-lint --check-approval` and `plan-graph --check-approval`; the human checks the Test sign-off: the PR review, or without a PR host the `## Test sign-off` row of the review record (`references/governance.md`) |
-| `scripts/audit-export.mjs`† | v3.2.0 | Audit bundle | Zip `specs/NNN-slug/` with the PR body and release notes |
-| `scripts/metrics.mjs`† | v3.3.0 | Retro metrics history | Compute lead time and loop rounds from git and `run-ledger status` (`references/retrospective.md`) |
 | `references/faq.md`† | unscheduled | Troubleshooting | `project-context audit`; `status.mjs --topic blocked` |
 | `references/standards-mapping.md`† | unscheduled | Standards mapping (SSDF practices: skill `security-hardening`, `references/ssdf-mapping.md`) | Control mapping in `references/security.md` and `references/governance.md` |
-| `examples/paths/`† | v3.3.0 | Path examples | `references/paths.md` examples |
 
 ## Naming and numbering
 

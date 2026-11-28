@@ -1,23 +1,23 @@
 # Agentic SDLC — Governance: Approvals, Revisions and Waivers
 
-Load this file for any approval request, any approval record, any waiver, and the enforcement setup. It implements mechanisms **10.1** (approval records), **2.3** (revision hash and re-open rule), **10.3** (waivers) and states **10.2** (risk-scaled depth, procedure in `references/paths.md` §3). Rule 3 of `references/rules.md` ("Humans approve, agents execute") governs; this file is its procedure.
+Load this file for any approval request or record, any waiver, and the enforcement setup. It implements mechanisms **10.1** (approval records), **2.3** (revision hash and re-open rule), **10.3** (waivers) and states **10.2** (risk-scaled depth, procedure in `references/paths.md` §3). Rule 3 of `references/rules.md` ("Humans approve, agents execute") governs; this file is its procedure.
 
 ## 1. The four sign-offs and their owners
 
-**Sign-off** — a recorded human approval that closes a stage: Specify, Design, Test and Release sign-off. Specify and Design sign-offs are rows in the `## Approvals` section of `spec.md` and `plan.md`; the Test sign-off is the approving PR review (no PR host: the `## Test sign-off` row of the review record, `templates/pr-body.md`); the Release sign-off is the `## Approval` section of the release notes. Each sign-off is named after the stage it closes.
+**Sign-off** — a recorded human approval that closes a stage: Specify, Design, Test and Release sign-off. Specify and Design sign-offs are rows in the `## Approvals` section of `spec.md` and `plan.md`; the Test sign-off is the approving PR review (no PR host: the `## Test sign-off` row of the review record, `templates/pr-body.md`); the Release sign-off is the `## Approval` section of the release notes.
 
 | Sign-off | Owner role (decides) | Artifact | Bound to | Binding record | Deterministic check |
 |---|---|---|---|---|---|
 | **Specify** | Product Owner | `specs/NNN-slug/spec.md` | spec rev + 12-hex hash | `spec.md` → `## Approvals` | `spec-lint --check-approval` |
 | **Design** | Tech Lead | `specs/NNN-slug/plan.md` | plan rev + hash + the spec hash it was built on | `plan.md` → `## Approvals` | `plan-graph --check-approval` |
-| **Test** | Human reviewer (engineer, not the PR author) | Pull request | head commit SHA (PR host); no PR host → evidence fingerprint (`references/verification.md` §4; record files excluded) | PR review on the host; no host → `## Test sign-off` row in `specs/NNN-slug/review.md` (Quick: `docs/reviews/<issue>.md`) | branch protection; `approval-check --pr`† (10.4) |
-| **Release** | Release Owner | Release notes | release tag + rehearsal output | release notes → `## Approval` | release checklist (`references/release-ops.md`) |
+| **Test** | Human reviewer (engineer, not the PR author) | Pull request | head commit SHA (PR host); no PR host → evidence fingerprint (`references/verification.md` §4; record files excluded) | PR review on the host; no host → `## Test sign-off` row in `specs/NNN-slug/review.md` (Quick: `docs/reviews/<issue>.md`) | branch protection; `approval-check --pr` (10.4) |
+| **Release** | Release Owner | Release notes | release tag + rehearsal output | release notes → `## Approval` | release checklist (`references/release-ops.md` §Release checklist) |
 
-Every request is also logged in the register `specs/NNN-slug/approvals.md` (§3). Quick-path items have no `specs/` folder.
+Every request is also logged in the register `specs/NNN-slug/approvals.md` (§3).
 
 **Test sign-off staleness.** With a PR host, a push after the request makes the request stale (the review binds to the head SHA). Without a PR host, the sign-off binds to the fingerprint, so committing the review record does not stale it; any change to code or tests changes the fingerprint and voids it.
 
-**Accountability roles (K12).** One person can hold several roles; every record names the role exercised. Approver ≠ PR author is enforced by `approval-check`† (mechanism 10.4); in a 1-person team the waiver procedure (§6) applies.
+**Accountability roles (K12).** One person can hold several roles; every record names the role exercised. `approval-check --author` (10.4) fails a Test or Release approver = PR author (Person: name or `@login`) unless a valid waiver naming the author covers it (§6); `audit-export` bundles the records with SSDF tags (10.6).
 
 | Role | Accountable for | Never |
 |---|---|---|
@@ -110,7 +110,7 @@ Field rules checked by `spec-lint --check-approval`: Sign-off is `Specify` or `S
 | Standard | Product Owner | Tech Lead; one combined review when the plan has ≤ 5 tasks, otherwise two | 1 human reviewer | Release Owner |
 | Full | Product Owner, separate review | Tech Lead, separate review | 2 human reviewers, ≥ 1 not involved in Design | Release Owner, after the rehearsal output is attached |
 
-Path selection and escalation: `references/paths.md`. Escalating up during Build requires the approvals of the new path before Build resumes.
+Path selection and escalation: `references/paths.md` §1, §4. Escalating up during Build requires the approvals of the new path before Build resumes.
 
 ## 6. Waivers (10.3)
 
@@ -140,7 +140,7 @@ Rules (`spec-lint` rules WV01–WV05): kind is one of the three; gate and reason
 
 The owner is written `self · 1-person team`; the decision is taken in a later session at least 12 hours after the request, and the PR banner shows `self-approved under waiver W<n>`.
 
-**Failure behaviour.** A malformed waiver → `spec-lint` exit 1. An expired waiver → `spec-lint --check-approval` exit 1 (`WV05`), Release go/no-go item R8 false, and `approval-check`† FAIL once CI is installed. Renewal is a new row, never an edited date.
+**Failure behaviour.** A malformed waiver → `spec-lint` exit 1. An expired waiver → `spec-lint --check-approval` exit 1 (`WV05`), Release go/no-go item R8 false, and `approval-check` FAIL. Renewal is a new row, never an edited date.
 
 ## 7. Enforcement (K5)
 
@@ -148,11 +148,12 @@ The owner is written `self · 1-person team`; the decision is taken in a later s
 |---|---|---|
 | Approval gate before Build | `preflight` runs `spec-lint --check-approval` and `plan-graph --check-approval` | Build start on a missing or void approval (exit 1) |
 | CI check `agentic-sdlc/spec` | `spec-lint --check-approval` on every PR that changes `specs/**` or code under a spec | Merge, when the check is required |
-| Branch protection | ≥ 1 approving review; dismiss stale reviews; required checks `agentic-sdlc/{dod,spec,approvals}` (`trace` once `trace-check`† ships; until then the Reviewer checks the PR Trace section) | Merge without Test sign-off or with a red check |
+| Branch protection | ≥ 1 approving review; dismiss stale reviews; required checks `agentic-sdlc/{dod,spec,approvals,trace}` | Merge without Test sign-off or with a red check |
 | CODEOWNERS | `specs/** @tech-leads @product-owners` | Spec or plan edits without an owner's review |
 | Environment reviewers | GitHub `production` environment with the Release Owner as required reviewer | Deploy without Release sign-off |
+| Host guard | `guard.mjs` hooks (`project-context` Step 7c) | Push, merge, tag, publish; code edits before Design sign-off; S20 paths; sign-off without a human turn |
 
-**Failure behaviour.** A host or plan without one of these controls → `doctor` reports `enforcement: prompt-only` (and fails an `Enforcement:` line that claims more), the AGENTS.md block records `Enforcement: prompt-only`, and every PR body starts with the banner `enforcement: prompt-only — approvals are not system-enforced on this repository`. The approval gate in `preflight` still runs wherever Node ≥ 18 exists.
+**Failure behaviour.** A host or plan without one of these controls → `doctor` reports `enforcement: prompt-only` (failing an `Enforcement:` line that claims more), the block records it, and every PR body starts with the banner `enforcement: prompt-only — approvals are not system-enforced on this repository`.
 
 † Added in a later release; manual fallback in `references/artifacts.md` §Later-release files.
 

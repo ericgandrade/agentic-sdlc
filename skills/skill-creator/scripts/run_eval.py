@@ -5,6 +5,8 @@ Tests whether a skill's description causes Claude to trigger (read the skill)
 for a set of queries. Outputs results as JSON.
 """
 
+from __future__ import annotations
+
 import argparse
 import json
 import os
@@ -16,7 +18,7 @@ import uuid
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
-from scripts.utils import parse_skill_md
+from scripts.utils import load_eval_set, parse_skill_md
 
 
 def find_project_root() -> Path:
@@ -32,6 +34,107 @@ def find_project_root() -> Path:
     return current
 
 
+class TriggerDetector:
+    """Decides from stream-json events whether a run invoked the skill under test.
+
+    Every tool call is inspected until the run ends (the `result` event) or the
+    caller's timeout: hosts that load tools on demand often call ToolSearch,
+    Bash, Glob or similar before Skill, so the first tool call decides nothing.
+    The query counts as triggered when a Skill call names the skill, or a Read
+    opens the temporary command file or the skill's SKILL.md.
+    """
+
+    WATCHED = ("Skill", "Read")
+
+    def __init__(self, clean_name: str, skill_name: str):
+        self.clean_name = clean_name
+        self.skill_name = skill_name
+        self.triggered = False
+        self.finished = False
+        self._tool: str | None = None
+        self._json = ""
+
+    def matches(self, tool_name: str, tool_input: dict) -> bool:
+        if not isinstance(tool_input, dict):
+            return False
+        if tool_name == "Skill":
+            value = str(tool_input.get("skill") or tool_input.get("command") or "").strip().lstrip("/")
+            return (
+                self.clean_name in value
+                or value == self.skill_name
+                or value.endswith(":" + self.skill_name)
+            )
+        if tool_name == "Read":
+            path = str(tool_input.get("file_path") or "").replace("\\", "/")
+            return self.clean_name in path or path.endswith(f"/{self.skill_name}/SKILL.md")
+        return False
+
+    def feed(self, event: dict) -> bool | None:
+        """Consume one event. Returns True once triggered, False when the run ended without it, else None."""
+        if self.triggered:
+            return True
+        etype = event.get("type")
+        if etype == "stream_event":
+            se = event.get("event") or {}
+            se_type = se.get("type", "")
+            if se_type == "content_block_start":
+                cb = se.get("content_block") or {}
+                if cb.get("type") == "tool_use" and cb.get("name") in self.WATCHED:
+                    self._tool = cb.get("name")
+                    self._json = ""
+                    if self.matches(self._tool, cb.get("input") or {}):
+                        self.triggered = True
+                else:
+                    self._tool = None
+            elif se_type == "content_block_delta" and self._tool:
+                delta = se.get("delta") or {}
+                if delta.get("type") == "input_json_delta":
+                    self._json += delta.get("partial_json", "")
+                    # The unique command-file name can decide before the block closes.
+                    if self.clean_name in self._json:
+                        self.triggered = True
+            elif se_type == "content_block_stop" and self._tool:
+                try:
+                    tool_input = json.loads(self._json) if self._json else {}
+                except json.JSONDecodeError:
+                    tool_input = {}
+                if self.matches(self._tool, tool_input):
+                    self.triggered = True
+                self._tool = None
+                self._json = ""
+        elif etype == "assistant":
+            for item in (event.get("message") or {}).get("content", []) or []:
+                if item.get("type") == "tool_use" and self.matches(item.get("name", ""), item.get("input") or {}):
+                    self.triggered = True
+        elif etype == "result":
+            self.finished = True
+        if self.triggered:
+            return True
+        return False if self.finished else None
+
+    def feed_line(self, line: str) -> bool | None:
+        line = line.strip()
+        if not line:
+            return None
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(event, dict):
+            return None
+        return self.feed(event)
+
+
+def detect_trigger(lines, clean_name: str, skill_name: str) -> bool:
+    """Run the detector over recorded stream-json lines; True when the skill was triggered."""
+    detector = TriggerDetector(clean_name, skill_name)
+    for line in lines:
+        verdict = detector.feed_line(line)
+        if verdict is not None:
+            return verdict
+    return detector.triggered
+
+
 def run_single_query(
     query: str,
     skill_name: str,
@@ -44,9 +147,9 @@ def run_single_query(
 
     Creates a command file in .claude/commands/ so it appears in Claude's
     available_skills list, then runs `claude -p` with the raw query.
-    Uses --include-partial-messages to detect triggering early from
-    stream events (content_block_start) rather than waiting for the
-    full assistant message, which only arrives after tool execution.
+    Uses --include-partial-messages so a Skill or Read call is seen as soon as
+    it streams; TriggerDetector keeps scanning past unrelated tool calls until
+    the run ends or the timeout expires.
     """
     unique_id = uuid.uuid4().hex[:8]
     clean_name = f"{skill_name}-skill-{unique_id}"
@@ -90,20 +193,26 @@ def run_single_query(
             env=env,
         )
 
-        triggered = False
+        detector = TriggerDetector(clean_name, skill_name)
         start_time = time.time()
         buffer = ""
-        # Track state for stream event detection
-        pending_tool_name = None
-        accumulated_json = ""
+
+        def drain(text: str) -> bool | None:
+            nonlocal buffer
+            buffer += text
+            while "\n" in buffer:
+                line, buffer = buffer.split("\n", 1)
+                verdict = detector.feed_line(line)
+                if verdict is not None:
+                    return verdict
+            return None
 
         try:
             while time.time() - start_time < timeout:
                 if process.poll() is not None:
-                    remaining = process.stdout.read()
-                    if remaining:
-                        buffer += remaining.decode("utf-8", errors="replace")
-                    break
+                    remaining = process.stdout.read() or b""
+                    verdict = drain(remaining.decode("utf-8", errors="replace") + "\n")
+                    return detector.triggered if verdict is None else verdict
 
                 ready, _, _ = select.select([process.stdout], [], [], 1.0)
                 if not ready:
@@ -111,71 +220,18 @@ def run_single_query(
 
                 chunk = os.read(process.stdout.fileno(), 8192)
                 if not chunk:
-                    break
-                buffer += chunk.decode("utf-8", errors="replace")
-
-                while "\n" in buffer:
-                    line, buffer = buffer.split("\n", 1)
-                    line = line.strip()
-                    if not line:
-                        continue
-
-                    try:
-                        event = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-
-                    # Early detection via stream events
-                    if event.get("type") == "stream_event":
-                        se = event.get("event", {})
-                        se_type = se.get("type", "")
-
-                        if se_type == "content_block_start":
-                            cb = se.get("content_block", {})
-                            if cb.get("type") == "tool_use":
-                                tool_name = cb.get("name", "")
-                                if tool_name in ("Skill", "Read"):
-                                    pending_tool_name = tool_name
-                                    accumulated_json = ""
-                                else:
-                                    return False
-
-                        elif se_type == "content_block_delta" and pending_tool_name:
-                            delta = se.get("delta", {})
-                            if delta.get("type") == "input_json_delta":
-                                accumulated_json += delta.get("partial_json", "")
-                                if clean_name in accumulated_json:
-                                    return True
-
-                        elif se_type in ("content_block_stop", "message_stop"):
-                            if pending_tool_name:
-                                return clean_name in accumulated_json
-                            if se_type == "message_stop":
-                                return False
-
-                    # Fallback: full assistant message
-                    elif event.get("type") == "assistant":
-                        message = event.get("message", {})
-                        for content_item in message.get("content", []):
-                            if content_item.get("type") != "tool_use":
-                                continue
-                            tool_name = content_item.get("name", "")
-                            tool_input = content_item.get("input", {})
-                            if tool_name == "Skill" and clean_name in tool_input.get("skill", ""):
-                                triggered = True
-                            elif tool_name == "Read" and clean_name in tool_input.get("file_path", ""):
-                                triggered = True
-                            return triggered
-
-                    elif event.get("type") == "result":
-                        return triggered
+                    verdict = drain("\n")
+                    return detector.triggered if verdict is None else verdict
+                verdict = drain(chunk.decode("utf-8", errors="replace"))
+                if verdict is not None:
+                    return verdict
         finally:
             # Clean up process on any exit path (return, exception, timeout)
             if process.poll() is None:
                 process.kill()
                 process.wait()
 
-        return triggered
+        return detector.triggered
     finally:
         if command_file.exists():
             command_file.unlink()
@@ -269,7 +325,7 @@ def main():
     parser.add_argument("--verbose", action="store_true", help="Print progress to stderr")
     args = parser.parse_args()
 
-    eval_set = json.loads(Path(args.eval_set).read_text())
+    eval_set = load_eval_set(args.eval_set)
     skill_path = Path(args.skill_path)
 
     if not (skill_path / "SKILL.md").exists():

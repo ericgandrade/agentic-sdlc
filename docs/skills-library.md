@@ -161,7 +161,7 @@ npx agentic-sdlc-method
 The installer will generate a zip like:
 
 ```text
-~/.claude-cowork/plugin-output/agentic-sdlc-v3.1.0.zip
+~/.claude-cowork/plugin-output/agentic-sdlc-v3.2.0.zip
 ```
 
 Then update Cowork manually:
@@ -228,26 +228,26 @@ Important:
 ### 🔁 Agentic SDLC
 | Skill | Version | Stage | Purpose |
 |-------|---------|-------|---------|
-| **agentic-sdlc** | v2.2.0 | Router | Scrum Master router: detects state, scores the path (Quick, Standard, Full), hands each stage to its agent and skills, enforces the 4 human sign-offs |
-| **issue-triage** | v1.0.0 | Discover | Turns an incoming item into a decision-ready intake record: duplicate search, classification, path score, indicator |
-| **project-context** | v1.3.0 | Discover | Verified starting context for every agent session: commands, `sdlc-dod` Definition of Done, code map, conventions, pitfalls |
+| **agentic-sdlc** | v2.3.0 | Router | Scrum Master router: detects state, scores the path (Quick, Standard, Full), hands each stage to its agent and skills, enforces the 4 human sign-offs |
+| **issue-triage** | v1.1.0 | Discover | Turns an incoming item into a decision-ready intake record: duplicate search, classification, path score, indicator |
+| **project-context** | v1.4.0 | Discover | Verified starting context for every agent session: commands, `sdlc-dod` Definition of Done, code map, conventions, pitfalls |
 | **brainstorming** | v3.1.0 | Discover | Pre-implementation design clarification before any spec or code |
 | **spec-driven-development** | v2.1.0 | Specify | Writes `specs/NNN-slug/spec.md` with numbered acceptance criteria, non-goals, security notes, rollback and indicator |
 | **grill-me** | v2.2.0 | Specify | Relentless Socratic interview to stress-test a spec, plan or design |
 | **codebase-modernization** | v1.0.0 | Specify, Design | Brownfield work: inventory, dependency map, characterization tests and safe migration slices |
 | **security-hardening** | v1.0.0 | Specify, Test | Data classification, STRIDE threat model, secure-build guidance and security review |
 | **senior-solution-architect** | v2.3.0 | Design | C4 modeling, ADRs and system reviews |
-| **writing-plans** | v3.2.0 | Design | `plan.md` task graph of vertical slices with dependencies and files, validated by `plan-graph` |
-| **executing-plans** | v4.0.1 | Build | Executes plan tasks one per fresh context, test-first, with per-task review and a run ledger |
+| **writing-plans** | v3.3.0 | Design | `plan.md` task graph of vertical slices with dependencies and files, validated by `plan-graph` |
+| **executing-plans** | v4.1.0 | Build | Executes plan tasks one per fresh context, test-first, with per-task review and a run ledger |
 | **test-driven-development** | v1.0.0 | Build | Red-green-refactor under the iron law: no production code before a failing test |
 | **systematic-debugging** | v1.0.0 | Build | Proven root cause inside a bounded debug loop of falsifiable hypotheses |
 | **test-strategy** | v1.0.0 | Test | Acceptance tests designed from the spec by a context that never saw the implementation |
-| **verification-gate** | v1.0.0 | Test | Turns completion claims into fresh, fingerprinted evidence |
-| **multi-axis-code-review** | v1.0.0 | Test | Independent review on five axes through four fresh-context lenses, with Critical/Important/Minor triage |
-| **deployment-pipeline** | v1.0.0 | Release | Makes CI enforce the Definition of Done and approval checks; staged rollout and rehearsed rollback |
+| **verification-gate** | v1.1.0 | Test | Turns completion claims into fresh, fingerprinted evidence |
+| **multi-axis-code-review** | v1.1.0 | Test | Independent review on five axes through four fresh-context lenses, with Critical/Important/Minor triage |
+| **deployment-pipeline** | v1.1.0 | Release | Makes CI enforce the Definition of Done and approval checks; staged rollout and rehearsed rollback |
 | **shipping-and-handover** | v1.0.0 | Release | Pre-ship checklist, PR body with evidence, release notes and runbook handover |
-| **operations-and-incidents** | v1.0.0 | Operate | Ops record, SLIs and SLOs from the spec, release watch, incidents and postmortems |
-| **retrospective** | v1.0.0 | Operate | Evidence-based retro record with owned actions; feeds new work back to Discover |
+| **operations-and-incidents** | v1.1.0 | Operate | Ops record, SLIs and SLOs from the spec, release watch, incidents and postmortems |
+| **retrospective** | v1.1.0 | Operate | Evidence-based retro record with owned actions; feeds new work back to Discover |
 
 ### 🔍 Discovery & Orchestration
 | Skill | Version | Purpose |
@@ -258,7 +258,7 @@ Important:
 ### 🛠️ Development & Automation
 | Skill | Version | Purpose |
 |-------|---------|---------|
-| **skill-creator** | v2.1.0 | Automate skill creation with guided workflow |
+| **skill-creator** | v2.2.0 | Automate skill creation with guided workflow |
 
 
 ## 🎯 Curated Bundles

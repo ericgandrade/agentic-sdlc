@@ -20,4 +20,4 @@ A sign-off counts only when a named person says "yes" or "approved" in a later t
 
 ## extensions
 
-Extensions add review lenses, DoD checks or templates without forking the method (`references/extension-interface.md`). They live in `.agentic-sdlc/extensions/<name>/` with an `extension.json` pinned by SHA-256. Run `ext-check --json` to list the valid ones per extension point. Exit ≠ 0 → load none of the refused ones and record `extension refused: <rule>` in the PR body.
+Extensions add review lenses, DoD checks, templates or agents without forking the method (`references/extension-interface.md`). Create one with `customize --kind <kind> --name <name>`. They live in `.agentic-sdlc/extensions/<name>/` with an `extension.json` pinned by SHA-256. Run `ext-check --json` to list the valid ones per extension point. Exit ≠ 0 → load none of the refused ones and record `extension refused: <rule>` in the PR body.

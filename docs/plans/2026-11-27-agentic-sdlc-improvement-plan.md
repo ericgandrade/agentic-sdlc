@@ -6,6 +6,8 @@
 
 **Scope decision (owner, 2026-11-27).** The plan has no pilot, external test or independent re-score. Everything that can be built and verified in the repository is done here; the owner will try the method on a real project of their own.
 
+**Release decision (owner, 2026-11-28).** One minor release, v3.2.0, covers Phases 3–5. Rows 3.6 and 4.9 and a Phase 5 release are merged into it; there is no v3.3.0 or v3.4.0 for this plan.
+
 **Objective and tie-break (grill Q1).** Two objectives, in this order:
 1. **Adoptable by a real team**: time to first merged change, ceremony per feature, tokens per feature, escaped defects.
 2. **Keep first place** under the frozen rules.
@@ -323,6 +325,60 @@ Behaviour:
 | 3.5 | Decisions on Standard | F6 → 2 | `plan.md` `## Decisions` is required on Standard for any task that adds a component, data model or integration. `plan-graph --check` exit 1 when such a task has no decision row | plan without decisions on a new component → 1 |
 | 3.6 | Release v3.2.0 | — | As in Task 1.8 | — |
 
+Release note: one minor release v3.2.0 covers Phases 3–5; rows 3.6 and 4.9 and a Phase 5 release are merged into it (owner, 2026-11-28).
+
+**Task 3.6 implementation notes (recorded while executing):**
+
+- `release.js minor` bumped package, plugin, README, cli-installer README and CLAUDE.md to 3.2.0. `npm version` staged `package.json` and its lock through the `"version": "git add -A"` script; they were unstaged. The index scripts needed PyYAML and were re-run after the skill README bumps.
+- `upgrading.md`: the `## 3.1.0` heading, replaced when the Task 4.3 stub was added, was restored above its body; the 3.2.0 section now covers every Phase 3–5 behaviour change.
+- `project-context` mode row 4 (upgrade) now names Step 7c, and the Step 7c push wording matches G01 (the attended feature-branch push is allowed).
+- `adopt --upgrade` never overwrites an existing CI workflow, so the new template steps (path-score, ext-shims --check, approval-check, the trace job) are merged by hand; CHANGELOG and `upgrading.md` say so.
+- Skill bumps follow the owner's list. Also changed in Phases 3–5 but not bumped: `operations-and-incidents`, `security-hardening`, `spec-driven-development`, `systematic-debugging`, `test-driven-development`.
+
+**Task 3.1 implementation notes (recorded while executing):**
+
+- `--ac` is repeatable and accepts comma lists; `lib/cli.mjs` `parseArgs` keeps only the last value of a flag, so `evidence.mjs` collects `--ac` itself.
+- The latest row on the current fingerprint decides an AC: a later failing run overrides an earlier pass (a flaky test is not green). Rows only on older fingerprints, passing or failing, are `stale`; no ledger means every AC is `missing` (exit 1). Exit 2 is reserved for unparsable input.
+- `record` computes the fingerprint before and after the command. A change marks the row `treeChanged`, exits 1 and never counts as green (the manual "discard and repeat" rule).
+- A torn last line is ignored by `check` and cut off by the next `record` before it appends, so a crash never turns into a permanent exit 2.
+- `tail` is the last 40 lines of stdout followed by stderr; `stdoutSha256` hashes stdout only. `check` reuses `specAcIds` from `plan-graph.mjs` (retired ACs skipped).
+- The manual steps moved from `verification.md` §4 to `platforms.md` §4 (off the default path); the default-path total fell from 121,383 to 121,249 tokens; `multi-axis-code-review`, `test-signoff-prep.md` and `executing-plans` Exit now name `evidence check` / `evidence record` too.
+
+**Task 3.2 implementation notes (recorded while executing):**
+
+- Rules are `SO01`–`SO10` (not `AC..`, which reads like AC-n). Each stage binds what its template records: Specify rev + spec hash; Design plan rev + plan hash + spec hash (`planHash`, `contentHash`); Test the head SHA (`--head`) or the 12-hex fingerprint; Release the tag. Release and Test rows have no rev or hash column, so "rev + 12-hex hash" applies only to Specify and Design.
+- The Test row binds only in a no-host review record (`review.md`, `docs/reviews/*.md`). A PR body without a filled row reports `host` (branch protection holds the review), so CI on GitHub stays green before the human review. `pending` counts as not reached until release notes exist. Full needs two distinct Test approvers in a review record.
+- Approver = author applies to the Test and Release sign-offs (the code); a Specify or Design approver may open the PR. A row matches on a normalized full name (`lrocha` = `L. Rocha`) or an `@login` in Person. Only a valid waiver whose Gate waived names the author or self-approval covers it. Waiver rules come from the new `spec-lint` export `waiverFindings`, with column matching anchored so `Owner (≠ requester)` is no longer read as the requester column. An invalid or expired waiver in any record read fails `SO09`.
+- Silence vocabulary: `spec-lint` exports `EXPLICIT_YES` and a new `NOT_APPROVAL` list (governance §2 "never counts", plus not approved, rejected, revoked, void, pending). Unfilled template cells (`<…>`) count as pending.
+- `fingerprint` now also excludes `.agentic-sdlc/audit/`, because an untracked bundle staled every evidence row (test added). The `audit-export` CSV carries no timestamp (`generatedAt` is in the JSON only), so it is byte-stable. The SSDF tags are a static map from `ssdf-mapping.md`.
+- GitLab has no predefined MR-author variable. The job uses `${MR_AUTHOR:-$GITLAB_USER_LOGIN}` and marks it ADAPT. The default-path total fell from 121,249 to 121,186 tokens.
+
+**Task 3.3 implementation notes (recorded while executing):**
+
+- Hook contract from https://code.claude.com/docs/en/hooks: with `--host claude-code`, `pre-tool` always exits 0. A deny or a guard error is printed as `hookSpecificOutput.permissionDecision: "deny"`, and an error's reason starts with `guard error:`. An allow prints nothing (normal permission flow). The guard never emits `"allow"`, because that would skip the prompt and the deny rules. The template sets `onFailure: "block"`, so a crash or timeout also blocks. Without `--host`, the exit codes are 0 allow · 1 deny · 2 unparsable.
+- Rules `G01`–`G04` plus `G00` (guard error). G02 blocks a code write while any unreleased Standard or Full item lacks a valid Design sign-off (`approvalState`). An unknown Path counts as Standard. Paths in an approved plan's Files and the acceptance-test Map stay writable, so parallel items do not block each other. The guard scans the items with `approvalState` directly instead of calling `detectState`, which avoids a full fingerprint and `git log` on every write.
+- G03 also covers `.agentic-sdlc/runs/human-turns.jsonl` (otherwise the agent could forge a turn), shell writes (redirects, `cp`/`mv`/`tee`/`rm`, `sed -i`) to protected paths, any shell command that names the turn log (readers excepted), and `guard.mjs human-turn` run from the shell. A hook session only counts its own turns. An approved plan that lists a path lifts G03 (S20), except for the turn log. G04 compares the approved sign-off rows before and after the simulated Edit, MultiEdit or Write. Shell writes that add a sign-off row and obfuscated interpreter writes are not caught; CI `approval-check` is the backstop.
+- `git push` follows `agents/developer.md`: attended mode may push the current feature branch; the default branch, tags, `--all`, `--mirror`, deletes, `+` refspecs and any push during an open unattended run are refused. Upgrade and re-vendor writes to `bin/` and host files become a human step or a plan task that lists them (project-context Step 7c).
+- The templates live in `templates/host-config/`, not `templates/hosts/`: a user-level `Write(**/hosts)` deny rule (meant for `/etc/hosts`) matched the directory. `doctor` check 6 adds `hosts[]` (per host `enforced` / `prompt-only`, with `+ guard hook` for Claude Code) and always names antigravity, cursor and adal. A Platform host with no controls fails a `permissions: enforced` claim.
+- The default-path total is unchanged at 121,190 tokens. The router Module Index row and the governance §7 "Host guard" row were offset by trims in governance §1 and §7.
+
+**Task 3.4 implementation notes (recorded while executing):**
+
+- Rules are `TR01`–`TR15`: task (TR01–TR03), commit (TR04–TR06), test map (TR07–TR09), PR Trace (TR10), release notes (TR11), ops reading (TR12), filter lookahead and anchor (TR13, TR14), zero-test ledger tail (TR15). A test name or filter that only matches `AC-2` through `AC-20` never counts. The evidence ledger is repository-wide, so TR13–TR15 read only the rows whose command names a file listed in the item's Map, and never the rows of Quick `#n` items. pytest `-k` filters are not checked.
+- The checks follow the stage: tasks once `plan.md` or a code commit exists; commits, tests and PR Trace once `<base>..HEAD` holds a code commit; release notes once the file exists; ops once the Release sign-off is approved. A spec-only or plan-only PR therefore passes, and `agentic-sdlc/trace` can be required. Only code commits count for "AC has a commit". Artifact commits (verification.md §5 exemption plus the `acceptance-tests.md` File column) are listed but exempt. Merge commits are skipped (`log({ noMerges })`), because CI checks out a merge commit.
+- TR12 ends: no reading by release + 14 days fails, and a latest reading older than 14 days fails only while `## Watch period result` is not `closed…`. Otherwise every released spec would stay red. The release date comes from the `ops.md` header, else the Deploy log, else the approval date. `sre.md`, `ops-record.md` and `operations-and-incidents` changed from "WARN, FAIL at the retro" to exit 1. The retro-overdue clause that `retrospective.md` gave trace-check was dropped (R9 and `status.mjs` cover it).
+- Worked example: there is no `--commits` flag. The test copies the folder into a `.work` repo and replays the 8 commits listed in its PR body. It passes on 2026-12-07 and fails TR12 on 2026-12-20 (no `ops.md`). Its AC filters were rewritten to `-t "^AC-n(?![0-9])"`. `spec.md` and `plan.md` were not touched (their hashes bind sign-offs).
+- `trace.md` joined the fingerprint record files (git.test). `lib/git.mjs` gained `commitFiles`. Quick items (no spec folder) still fill the PR Trace by hand. The manual steps moved to `platforms.md` §4. GO (`review.md` §4) now names `trace-check` exit 0 and `trace`. The default-path total fell from 121,190 to 120,909 tokens.
+
+**Task 3.5 implementation notes (recorded while executing):**
+
+- The marker is a seventh `## Tasks` column `Adds` (`component`, `data model`, `integration`, comma list, or `—`), not a title tag: `plan-graph` already reads columns by name, and a column can be validated. An empty or unknown cell fails `ADDS_INVALID`.
+- `## Decisions` is `| ID | Decision | Task(s) | Options considered | ADR |` with `D-n` IDs, placed after `## Goal and architecture`. A marked task with no row naming it fails `DECISION_MISSING`. On Full the row must link `docs/adr/NNNN-slug.md` (format only), else `DECISION_ADR`. Malformed rows fail `DECISION_ROW`, a missing column fails `DECISION_COLUMNS`, and a `none — <reason>` line means zero rows. Quick stays exempt; `PATH_QUICK` already rejects a Quick plan.
+- The check runs in `analyze`, so it fails every run (exit 1) and blocks `--write` as well as `--check`, like `NO_AC`. It is wired through writing-plans Step 5 and the existing CI job `agentic-sdlc/approvals` (`--check`); no new job.
+- Backward compatibility: a Standard or Full plan without the `Adds` column only warns `DECISIONS_UNKNOWN` (exit unchanged), because approved plans cannot be edited without voiding their Design sign-off. Known gap: an author can drop the column. The template and writing-plans make it mandatory for new plans. `graph.json` is unchanged (no `adds` in nodes), so committed graphs stay current. The `done-state warnings` test now also expects `DECISIONS_UNKNOWN`.
+- Worked example: not edited (approved hash). T1 (new serializer file in `api-export`) and T3 (new export route in `api-reports`) plausibly qualify; T2 modifies `api-auth`. Its header already records a no-ADR reason. It passes with `DECISIONS_UNKNOWN`. Adding decisions there needs a new plan revision and a new Design sign-off. The `writing-plans` example `007-api-rate-limit` and the 6-column headers in `task-brief.md` and `developer.md` were also left unchanged. `approval-check`, `approvalState` and `status` read only `## Approvals`, so a `Decision` column elsewhere is never taken for a sign-off (test added).
+- The default-path total moved from 120,909 to 120,907 tokens: the template's Loop ledger comment now points to `loops.md`, plan-format dropped an unused `†` footnote and two sentences, and the comment advice now matches the template (comments may stay).
+
 **Dependencies (grill Q16):** 3.3 needs 1.4 (`doctor` reports enforcement); 3.1 needs 1.6 (shared fingerprint record); 3.2 needs 1.5 (the CI approvals job).
 
 ---
@@ -341,7 +397,65 @@ Behaviour:
 | 4.8 | Optional: reviewers on a different model | C5 robustness | One review lens may run on a second model when the host allows it. Opt-in |
 | 4.9 | Release v3.3.0 | — | — |
 
+Release note: one minor release v3.2.0 covers Phases 3–5; rows 3.6 and 4.9 and a Phase 5 release are merged into it (owner, 2026-11-28).
+
+**Task 4.1 implementation notes (recorded while executing):**
+
+- Measurement: `default-path.json` entries may be `path#Heading` (one entry per section; heading, body and subsections counted; a whole-file entry wins; a missing section exits 2). Prompt briefs get an advisory 400-word row (WARN only). Proxy total 120,907 → 112,478 tokens; `BUDGETS.defaultPathTokens` is locked at 112,478. The ≤ 60k target is not reached: the four stage `SKILL.md` files, agents, prompts and templates alone total about 60k and are loaded whole, so further cuts would remove rules.
+- Section-anchored (loader text and entry changed together): `artifacts.md`, `paths.md`, `security.md`, `release-ops.md`, `modes.md`, `resume-and-isolation.md`, `ac-rubric.md`, `weakened-bar-guard.md`, `fix-loop-and-escalation.md`. `artifacts.md` keeps §AGENTS.md block because the `sdlc-dod` key and ratchet rules are stated only there. Left out sections load on their own trigger (brownfield, compliance, package profile, inline/unattended/prompt-only modes, resume, Quick path, EARS, examples). Rules stated only in an intro were moved into a kept section first. `governance.md`, `rules.md`, `verification.md`, `review.md`, `loops.md` and `tdd.md` stay whole: their non-default parts are small or carry failure behaviour.
+- De-duplicated: router sign-off definition and path table (→ `governance.md` §1, `paths.md` §3), the `multi-axis-code-review` severity table (→ `review.md` §3), the `spec-driven-development` approval steps (→ `governance.md` §2), the `executing-plans` bounds table (→ `loops.md` §1, §7). The product-manager pointer `release-ops.md §Indicator` named no existing section; it now points to §Intake.
+- Router: 3,722 → 3,154 tokens, about 2,950 without frontmatter (1,803 words). Scripts, CI templates, examples, upgrade, adoption, brownfield and extension rows moved to the new `references/module-index.md`, which the router Module Index names; later scripts are listed there. The ≤ 2.5k target is not met: the 9-row Step 0 table, the Stage table, the Critical Rules and the remaining triggers need the rest.
+- Dropped: human-triggered orchestration skills. A field such as `disable-model-invocation` passes `validate-skill-yaml.sh` (it only rejects eight named fields) but contradicts the CLAUDE.md rule that frontmatter holds only `name`, `description` and `license`. Not cut: the 10 default-path prompts (453–966 words). Each one is the whole input of a fresh-context subagent, so its checks cannot become pointers; the dispatched text block alone is 62–670 words, and the rest of each file is the controller's dispatch rules.
+- Model per role: guidance table in `platforms.md` §5 (tiers, no vendor), off the default path.
+
+**Task 4.2 implementation notes (recorded while executing):**
+- Source of the IDs: on this branch `docs/plans/2026-11-25-roadmap-v3.md` has no D1–D12 or G1–G8. They come from the roadmap revision in commit `7920625` ("v3.1 design notes: the unattended driver", branch `docs/roadmap-runtime-loop`), which was never merged. Code and tests cite them from there. Merge that revision, or point this row at it.
+- Built: D1 no model call. D3 exit 126/127 is an environment fault and uses no attempt. D5 intent before launch, idempotent resume. D6 atomic `queue.json` and an fsync'd journal whose torn tail is dropped. D9 activity signature plus a separate session cap. D12 report and exit codes 0/1/2/3, with the state in `stop`. G1 env allowlist for sessions and setup commands, forge tokens removed. G2 push URLs rewritten through `GIT_CONFIG_*`; an explicit `pushurl` fails the start. G3 the driver's own git runs without a shell, hooks or fsmonitor. G4 control-plane snapshot per session. G5 the guard's protected list (now exported), case-insensitive, plan Files excepted. G7 driver preflight (guard hook must be committed). G8 per-layer hashes; a changed layer refuses resume until `--accept-policy`.
+- Partial, deviating or not built: D2 runs ledger done after the intent → DoD gate green now → clean tree → task Files changed (rule d) → launch commit is an ancestor; the "fresh final review" rule is replaced by the DoD gate (no per-task review record exists). D4 has only the attempt counter (no phases, defer policy or group skip). D6 deviation: a torn *ledger* line exits 2 untouched instead of being ignored, because `autonomous.md` §6 and the run-ledger corrupt-ledger test require that; a session killed mid-append therefore needs human repair. D7, D8: one worktree per run from `run-ledger start`; driver state lives outside it in the main checkout (P1). D10, D11: session exit is the turn-end signal; no hook relay, no nudges. D12 has no termination hook. G6: one adapter, `claude -p` with flags marked "verify against host docs", never executed in tests; `--launcher` is the custom adapter. G8: no layered merge or strict schema.
+- Rule (d) and halts: a refused "done" claim cannot be undone in the append-only ledger, so the driver halts the run with `authority` and the rule in the detail. That is the closest existing reason, and adding an 11th would edit the default-path halt list. Spent attempts and stalls halt with `budget`. The driver never acknowledges a halt, and it calls `finish` only when every plan task is done; otherwise it leaves the run open and resumable.
+- Wiring: `autonomous.md` §9, a `modes.md` §4 row, and one clause in executing-plans Step 7; the duplicated budget list there became a pointer, so that file is 17 characters shorter (about −4 tokens). Also a `module-index.md` row and an artifacts.md Artifact-table row. No Later-release row existed. CI already runs the suite.
+- Tests: 12 in `run-driver.test.mjs` (about 30 s), all against `fixtures/run-driver/fake-session.mjs`; no real agent CLI is started.
+
 ---
+
+**Task 4.4 implementation notes (recorded while executing):**
+- `metrics.mjs` reads only git and local records. Lead time runs from the first `Refs: Tn` commit on the merged branch to the first-parent merge commit; squash and fast-forward merges are not measured.
+- Change-failure rate comes from the `specs/*/ops.md` "Change failed" row (an open window is pending, outside the denominator). Without that row: rollback, a SEV1/SEV2 postmortem, or a revert/hotfix commit naming the item.
+- Loop rounds and escalations come from the archived `run-ledger.jsonl` files of the cycle's items; a done task with no round event counts 1.
+- `--record --cycle` appends to `.agentic-sdlc/metrics/history.jsonl` (excluded from the fingerprint). Duplicate labels exit 2; a torn last line is handled as in `evidence.mjs`.
+- The trend rule follows `retrospective.md`: CFR > 15% twice in a row, or lead time > 1.5 × the median of the previous 3 cycles. Exit 1 until the retro has a Change row naming the metric and an `RA-` action from it.
+- No per-person data: author and committer are never read (a test asserts it). Deployment frequency and time to restore stay manual.
+
+**Task 4.5 implementation notes (recorded while executing):**
+- `path-score.mjs` reuses `sizeRoute`, `riskRoute`, `TRIGGER_ALIASES` and `PATH_RANK` from spec-lint (now exported); it adds only the size bands, the file count rules and a code-map reader.
+- A known file count also routes the item (≤ 3 Quick, ≤ 15 Standard, else Full), so a scored path never fails its own Build check; the rubric alone allowed 4–5 files at Quick.
+- Missing inputs default to Standard but never below a known route.
+- `--from-spec` reads the spec through spec-lint's `lintFile`; `--diff` adds uncommitted and untracked files; components come from code-map `deploy` units, or `--components` without a map.
+- `examples/paths/` holds 6 cases whose `path-score` blocks are run by the test; the paths.md §2 scored-examples table is pinned too.
+- Wired into issue-triage Step 5, paths.md §1/§4, the router Step 1 and the CI spec job (`--from-spec --diff`, guarded, base-branch checker).
+
+**Task 4.3 implementation notes (recorded while executing):**
+- Interface 1.1.0 (minor): new point `agents` (kind `agent`, marker in `references/agents.md`), optional manifest `trigger`, and rules EX08 (brief shape) and EX09 (no human-reserved authority; core `## Never` kept). `^1.0.0` extensions still pass (tested).
+- EX09 scans only `## May do` and `## Tools`, for grant verb phrases. On the shipped briefs it refuses exactly Developer (attended push) and Release Engineer (deploy) as overrides: an extension adds checks and never grants authority.
+- Without the core skill directory (a vendored bin), the grant scan and the new-agent rule still run. A `CORE_AGENTS` list, drift-tested, marks core overrides whose `## Never` cannot be compared there.
+- `checkExtensions` adds a per-extension `valid` flag; `ext-shims` and `status --topic extensions` use it to separate valid from refused extensions.
+- `ext-shims` output is deterministic (sorted, LF, no timestamp). With no valid extension no shim is expected, so `--check` passes in repos without extensions; the CI templates run it in the spec job.
+- `customize` resolves from the current directory like `ext-check`. `--force --from` re-pins and keeps the version, interface and trigger.
+
+**Task 4.6 implementation notes (recorded while executing):**
+- `run-ledger usage` reads only a usage file it is given (a Claude Code transcript or generic JSON) and never estimates. Absence is labelled `unavailable`, never 0.
+- `max_tokens` counts host usage only and is enforced only when coverage is complete; otherwise it is reported as not enforceable. The self-reported `--tokens` counter is no longer enforced.
+- Transcript lines are deduplicated by `message.id` (observed behaviour, not documented).
+- `run-driver` ingests per session through driver-chosen paths; the default `claude -p` launcher writes none yet, so its runs report `unavailable`.
+- The usage path sits outside the worktree but the session's process tree can still write to it, so the numbers are not tamper-proof.
+- "complete" means complete over the sessions recorded: in attended mode, ingest every session.
+
+**Task 4.7 implementation notes (recorded while executing):**
+- Scope (owner decision: no external tests, no model or API key in CI): trigger evals only. Pass rates are not published. The retire rule is guidance in `skill-creator/SKILL.md` Step 4.3. No skill was retired. Nothing runs `evals.json` output evals or compares a skill with the bare model in CI; that needs the with/without-skill grading workflow.
+- Runner fix: `run_eval.py` kept only the first tool call, so `ToolSearch`/`Bash`/`Glob` first meant 0/12 positives on `project-context`. `TriggerDetector` now reads to the final `result` event or the timeout. Matching is exact: temporary command, bare name or `<plugin>:<skill>` for `Skill`; command file or `/<skill>/SKILL.md` for `Read`. `--eval-set` takes a list or `{"queries": [...]}`. Tested with 11 stdlib `unittest` cases on recorded stream-json fixtures.
+- `eval-check.mjs` (EV01–EV07) needs no model. Floors: 3 evals; 16 trigger queries; each side ≥ 25%, so an always/never-trigger description scores ≤ 0.75 < 0.8. Floors fail only skills in the `agentic-sdlc` bundle; `agent-skill-discovery` and `skill-creator` (2 evals each) are listed only.
+- `--results <dir> --threshold 0.8` reads runner output; EV06 fails a pass rate under the threshold, EV07 a bundle skill with no result file.
+- Opt-in model run: `.github/workflows/evals.yml`, `workflow_dispatch` only, every step skipped when `ANTHROPIC_API_KEY` is unset; never on PR or push.
 
 ## Phase 5 · v3.4.0 (more than 90 days)
 
@@ -350,6 +464,21 @@ Behaviour:
 | 5.1 | CD template with canary and metric-triggered rollback | C12 → 5; reads `## Release & observability` from the spec |
 
 ---
+
+**Task 4.8 implementation notes (recorded while executing):**
+- Opt-in key `review.secondModel {lens, host, model}` in `.agentic-sdlc/config.json`; absent → every lens on the primary. One lens only, L2–L4.
+- L1 stays on the primary (RR02, exit 1): its confirmed Critical ends the round before L2–L4, so one model reads the spec in every round; the primary Reviewer still verifies every second-model finding.
+- `review-route.mjs` prints per lens `subagent` (same host with a model override), `process` (separate read-only CLI run) or `primary` with the reason for Antigravity, Cursor and AdaL. Unknown lens or host → 1; malformed config → 2.
+- Wired into `multi-axis-code-review` Step 4: exit ≠ 0 dispatches nothing; a routed lens carries `model: <id>` on its findings and in its Lenses-row Context cell; merge, dedup and triage unchanged. Zero net chars in that SKILL.md.
+- Per-host commands and read-only settings are in `platforms.md` §5. Codex, OpenCode and Claude flags checked with `--help`; Gemini and Copilot from their documented options.
+
+**Task 5.1 implementation notes (recorded while executing):**
+- `release-gate.mjs plan` derives stages from spec §Release & observability: each exposure maps to the first release-ops row with equal or higher exposure, watch = max(spec, row minimum); a flag-only rollout is one 100% stage. No invented 10/50/100 default.
+- `check` order follows deployment-strategies §4: rollback (alert fired, spec threshold, baseline + 0.5 pp or × 1.10) beats hold (window, < 100 events, gap > 5 min, no value, `--require-baseline`) beats advance; exit 0 advance/closed · 1 rollback · 3 hold · 2 input.
+- `--log` inserts the §Deploy log row after the table and replaces the template placeholder; a test proves `approval-check` stays green after the append.
+- `templates/ci/deploy-canary.yml`: the plan job blocks before any deploy without a Release sign-off bound to the tag, with a placeholder baseline, or when 2 × watch exceeds MAX_JOB_MINUTES (24 h watches need a self-hosted runner). Every stage job uses environment `production`; exit 1 runs the spec rollback and verify commands and fails the run.
+- Known limit: `check` judges the spec alert metric and its baseline only; p95 for a non-latency alert and open SEV1/SEV2 stay with `prompts/stage-reader.md`.
+- Each stage job uploads its own Deploy log row as an artifact; the Release Engineer merges the rows into the release notes.
 
 ## Not doing (grill Q15)
 

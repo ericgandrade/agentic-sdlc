@@ -1,0 +1,327 @@
+# Agentic SDLC — canary deploy with metric-triggered rollback for GitHub Actions (mechanisms 12.1, 12.3).
+#
+# Copy to .github/workflows/deploy-canary.yml through a plan task whose Files list names it
+# (references/security.md S20). Procedure: skill deployment-pipeline, Steps 4 and 8.
+#
+# What it does: the tag's release notes name the spec; release-gate.mjs plan reads its
+# ## Release & observability (Alert threshold and window, Rollout stages, Rollback command) and
+# ## Rollback (Verify). Each stage job deploys the stage exposure, polls the metric every POLL_MINUTES
+# through the project's query command, and calls release-gate.mjs check:
+#   exit 0 advance (last stage: closed) · exit 3 hold, keep watching · exit 1 rollback: the job runs the
+#   spec's rollback and verify commands and fails the run · exit 2 unparsable input: the run fails.
+# Each stage job appends its decision row to the release notes ## Deploy log and uploads the file as the
+# artifact deploy-log-stage-<n>; every job starts from the tag, so each artifact holds only its own row:
+# the Release Engineer copies the rows from every artifact into the release notes and commits them.
+# A hold still undecided at 2 × the watch window fails the stage for the Release Owner.
+#
+# Before any deploy the plan job fails when: approval-check finds no valid Release sign-off bound to
+# this tag; the release notes baseline still reads <placeholder>; 2 × a stage watch does not fit
+# MAX_JOB_MINUTES; the spec has more stages than stage jobs, or no Verify command.
+#
+# Stage jobs: stage-1, stage-2 and stage-final cover 1 to 3 stages (flag-only = stage-final only).
+# More stages in the spec → the plan job fails; add a job per extra stage (ADAPT).
+#
+# Assumptions to adapt (search for "ADAPT"):
+#   - Scripts vendored in .agentic-sdlc/bin/ by project-context (SDLC_BIN).
+#   - Release notes live in specs/NNN-slug/release-notes.md with the header line **Tag:** `vX.Y.Z`
+#     (templates/release-notes.md); the tag is pushed only after the Release sign-off. Notes kept on the
+#     host release or in CHANGELOG.md: ADAPT the lookup to a specs/NNN-slug/ path recorded with the tag.
+#   - DEPLOY_CMD sets one stage's exposure; QUERY_CMD runs the spec's dashboard query over the alert
+#     window and writes the reading JSON to $READING_FILE:
+#       {"value": 0.4, "baseline": 0.42, "events": 4120, "gapMinutes": 0, "alert": "silent", "p95": "318 ms"}
+#     value null = the signal could not be read (hold); no baseline = hold (--require-baseline).
+#     See release-gate.mjs --help.
+#   - Watch windows: a GitHub-hosted job stops at 360 minutes, so 2 × watch must fit MAX_JOB_MINUTES.
+#     A 24 h watch needs a self-hosted runner: raise MAX_JOB_MINUTES and each stage timeout-minutes.
+#
+# Security: environment `production` holds the deploy and monitoring credentials; set its required
+# reviewers to the Release Owner(s), prevent self-review, and allow only `v*` tags (deployment-pipeline
+# Step 4). The host asks the Release Owner before each stage job, so the 100% stage never starts
+# unapproved. Secrets reach commands only through env and are never printed. Untrusted values (inputs,
+# tag names, query output) reach the shell only through env, never through ${{ }} inside run scripts.
+# Actions are pinned to major versions; pin to commit SHAs where the organization requires it.
+
+name: deploy-canary
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag already pushed after the Release sign-off (vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-canary-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  SDLC_BIN: .agentic-sdlc/bin # ADAPT: or a checkout of <skills>/agentic-sdlc/scripts
+  NODE_VERSION: "20"
+  POLL_MINUTES: "15" # ADAPT: the spec alert window, so each reading covers one full window
+  MAX_JOB_MINUTES: "360" # ADAPT: the runner's job limit; keep equal to the stage jobs' timeout-minutes
+
+jobs:
+  plan:
+    name: deploy-canary/plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      spec: ${{ steps.plan.outputs.spec }}
+      notes: ${{ steps.plan.outputs.notes }}
+      count: ${{ steps.plan.outputs.count }}
+      stages: ${{ steps.plan.outputs.stages }}
+      rollback: ${{ steps.plan.outputs.rollback }}
+      verify: ${{ steps.plan.outputs.verify }}
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Validate the tag
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::tag must be vX.Y.Z"; exit 2
+          fi
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: release-gate plan (spec named by the tag's release notes)
+        id: plan
+        run: |
+          set -euo pipefail
+          notes=$(grep -lF "**Tag:** \`$TAG\`" specs/*/release-notes.md 2>/dev/null || true)
+          if [ "$(printf '%s\n' "$notes" | grep -c .)" != "1" ]; then
+            echo "::error::exactly one specs/*/release-notes.md must name **Tag:** \`$TAG\`; found: ${notes:-none}"; exit 2
+          fi
+          spec="$(dirname "$notes")/spec.md"
+          # Release sign-off recorded and bound to this tag (deployment-pipeline Step 8 precondition).
+          node "$SDLC_BIN/approval-check.mjs" "$(dirname "$notes")" --json > "$RUNNER_TEMP/approvals.json" || {
+            node "$SDLC_BIN/approval-check.mjs" "$(dirname "$notes")" || true; echo "::error::approval-check failed"; exit 1; }
+          node -e '
+            const j = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const r = j.folders[0].signOffs.find((s) => s.stage === "Release");
+            if (!r || r.status !== "valid" || r.hash !== process.env.TAG) {
+              console.error("::error::no valid Release sign-off bound to " + process.env.TAG + " in the release notes ## Approval"); process.exit(1);
+            }
+          ' "$RUNNER_TEMP/approvals.json"
+          if grep -E '\*\*Baseline[^*]*\*\*' "$notes" | grep -q '<[^>]*>'; then
+            echo "::error::release notes §Rollout baseline is still a placeholder: no baseline, no stage 1"; exit 1
+          fi
+          node "$SDLC_BIN/release-gate.mjs" plan "$spec"
+          node "$SDLC_BIN/release-gate.mjs" plan "$spec" --json > "$RUNNER_TEMP/plan.json"
+          node -e '
+            const fs = require("fs");
+            const p = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).plan;
+            if (p.stages.length > 3) { console.error("::error::spec has " + p.stages.length + " stages; add a stage job per extra stage (ADAPT)"); process.exit(2); }
+            if (!p.verifyCommand) { console.error("::error::spec ## Rollback has no Verify command in backticks"); process.exit(2); }
+            const max = Number(process.env.MAX_JOB_MINUTES) - 20;
+            const late = p.stages.filter((s) => 2 * s.watchMinutes > max);
+            if (late.length) { console.error("::error::2 × watch of stage " + late.map((s) => s.stage + " (" + s.watchMinutes + " min)").join(", ") + " exceeds MAX_JOB_MINUTES − 20; use a self-hosted runner and raise MAX_JOB_MINUTES (ADAPT)"); process.exit(2); }
+            const out = [["count", p.stages.length], ["stages", JSON.stringify(p.stages)], ["rollback", p.rollbackCommand], ["verify", p.verifyCommand]];
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, out.map(([k, v]) => k + "=" + v).join("\n") + "\n");
+          ' "$RUNNER_TEMP/plan.json"
+          { echo "tag=$TAG"; echo "spec=$spec"; echo "notes=$notes"; } >> "$GITHUB_OUTPUT"
+
+  stage-1:
+    name: deploy-canary/stage-1
+    needs: plan
+    if: ${{ needs.plan.outputs.count >= 2 }}
+    runs-on: ubuntu-latest # ADAPT: self-hosted when 2 × watch exceeds 340 min
+    timeout-minutes: 360 # ADAPT: = MAX_JOB_MINUTES
+    environment: production # required reviewers = Release Owner
+    env:
+      STAGE: "1"
+      TAG: ${{ needs.plan.outputs.tag }}
+      SPEC: ${{ needs.plan.outputs.spec }}
+      NOTES: ${{ needs.plan.outputs.notes }}
+      STAGES: ${{ needs.plan.outputs.stages }}
+      ROLLBACK_CMD: ${{ needs.plan.outputs.rollback }}
+      VERIFY_CMD: ${{ needs.plan.outputs.verify }}
+      DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }} # ADAPT: the deploy or flag-service credential
+      MONITORING_TOKEN: ${{ secrets.MONITORING_TOKEN }} # ADAPT: the metrics query credential
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.plan.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Deploy the stage exposure
+        run: |
+          set -euo pipefail
+          exposure=$(node -e 'const s = JSON.parse(process.env.STAGES).find((x) => x.stage === Number(process.env.STAGE)); console.log(s.exposure)')
+          watch=$(node -e 'const s = JSON.parse(process.env.STAGES).find((x) => x.stage === Number(process.env.STAGE)); console.log(s.watchMinutes)')
+          # ADAPT: the project's deploy command for one exposure (the release notes' approved Rollout commands).
+          cmd="./ci/deploy.sh --version $TAG --percent $exposure"
+          bash -c "$cmd"
+          { echo "DEPLOY_CMD=$cmd"; echo "WATCH_MIN=$watch"; echo "STAGE_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } >> "$GITHUB_ENV"
+      - name: Watch, read the metric, decide (rollback on exit 1)
+        env:
+          READING_FILE: ${{ runner.temp }}/reading.json
+          QUERY_CMD: ./ci/canary-reading.sh # ADAPT: writes the reading JSON to $READING_FILE
+        run: |
+          set -uo pipefail
+          deadline=$(( $(date +%s) + 2 * WATCH_MIN * 60 ))
+          gate() { node "$SDLC_BIN/release-gate.mjs" check "$SPEC" --stage "$STAGE" --reading-file "$READING_FILE" --started "$STAGE_START" --now "$now" --require-baseline "$@"; }
+          while :; do
+            sleep $(( POLL_MINUTES * 60 ))
+            now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            rm -f "$READING_FILE"
+            if ! bash -c "$QUERY_CMD" || [ ! -s "$READING_FILE" ]; then echo '{"value": null}' > "$READING_FILE"; fi
+            gate; code=$?
+            if [ "$code" = 3 ] && [ "$(date +%s)" -lt "$deadline" ]; then continue; fi
+            gate --log "$NOTES" --command "$DEPLOY_CMD" > /dev/null
+            case "$code" in
+              0) exit 0 ;;
+              1) echo "::error::rollback: running the spec rollback command"
+                 bash -c "$ROLLBACK_CMD"; rb=$?
+                 bash -c "$VERIFY_CMD"; vf=$?
+                 echo "::error::rollback exit $rb · verify exit $vf · compare the verify output with the expected result in spec ## Rollback (exit 0 alone does not prove it) · open an incident at SEV2 or higher; re-release needs a new go/no-go"
+                 exit 1 ;;
+              3) echo "::error::still hold at 2 × watch: the Release Owner chooses roll back (default) or stay"; exit 3 ;;
+              *) exit "$code" ;;
+            esac
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: deploy-log-stage-1
+          path: ${{ needs.plan.outputs.notes }}
+
+  stage-2:
+    name: deploy-canary/stage-2
+    needs: [plan, stage-1]
+    if: ${{ needs.plan.outputs.count >= 3 }}
+    runs-on: ubuntu-latest # ADAPT: self-hosted when 2 × watch exceeds 340 min
+    timeout-minutes: 360 # ADAPT: = MAX_JOB_MINUTES
+    environment: production # required reviewers = Release Owner
+    env:
+      STAGE: "2"
+      TAG: ${{ needs.plan.outputs.tag }}
+      SPEC: ${{ needs.plan.outputs.spec }}
+      NOTES: ${{ needs.plan.outputs.notes }}
+      STAGES: ${{ needs.plan.outputs.stages }}
+      ROLLBACK_CMD: ${{ needs.plan.outputs.rollback }}
+      VERIFY_CMD: ${{ needs.plan.outputs.verify }}
+      DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }} # ADAPT
+      MONITORING_TOKEN: ${{ secrets.MONITORING_TOKEN }} # ADAPT
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.plan.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Deploy the stage exposure
+        run: |
+          set -euo pipefail
+          exposure=$(node -e 'const s = JSON.parse(process.env.STAGES).find((x) => x.stage === Number(process.env.STAGE)); console.log(s.exposure)')
+          watch=$(node -e 'const s = JSON.parse(process.env.STAGES).find((x) => x.stage === Number(process.env.STAGE)); console.log(s.watchMinutes)')
+          cmd="./ci/deploy.sh --version $TAG --percent $exposure" # ADAPT: same as stage-1
+          bash -c "$cmd"
+          { echo "DEPLOY_CMD=$cmd"; echo "WATCH_MIN=$watch"; echo "STAGE_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } >> "$GITHUB_ENV"
+      - name: Watch, read the metric, decide (rollback on exit 1)
+        env:
+          READING_FILE: ${{ runner.temp }}/reading.json
+          QUERY_CMD: ./ci/canary-reading.sh # ADAPT: same as stage-1
+        run: |
+          set -uo pipefail
+          deadline=$(( $(date +%s) + 2 * WATCH_MIN * 60 ))
+          gate() { node "$SDLC_BIN/release-gate.mjs" check "$SPEC" --stage "$STAGE" --reading-file "$READING_FILE" --started "$STAGE_START" --now "$now" --require-baseline "$@"; }
+          while :; do
+            sleep $(( POLL_MINUTES * 60 ))
+            now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            rm -f "$READING_FILE"
+            if ! bash -c "$QUERY_CMD" || [ ! -s "$READING_FILE" ]; then echo '{"value": null}' > "$READING_FILE"; fi
+            gate; code=$?
+            if [ "$code" = 3 ] && [ "$(date +%s)" -lt "$deadline" ]; then continue; fi
+            gate --log "$NOTES" --command "$DEPLOY_CMD" > /dev/null
+            case "$code" in
+              0) exit 0 ;;
+              1) echo "::error::rollback: running the spec rollback command"
+                 bash -c "$ROLLBACK_CMD"; rb=$?
+                 bash -c "$VERIFY_CMD"; vf=$?
+                 echo "::error::rollback exit $rb · verify exit $vf · compare the verify output with the expected result in spec ## Rollback (exit 0 alone does not prove it) · open an incident at SEV2 or higher; re-release needs a new go/no-go"
+                 exit 1 ;;
+              3) echo "::error::still hold at 2 × watch: the Release Owner chooses roll back (default) or stay"; exit 3 ;;
+              *) exit "$code" ;;
+            esac
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: deploy-log-stage-2
+          path: ${{ needs.plan.outputs.notes }}
+
+  stage-final:
+    name: deploy-canary/stage-final (100%)
+    needs: [plan, stage-1, stage-2]
+    # Runs after every earlier stage advanced; a skipped stage job (fewer stages) does not block it.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && contains(fromJSON('["success","skipped"]'), needs.stage-1.result) && contains(fromJSON('["success","skipped"]'), needs.stage-2.result) }}
+    runs-on: ubuntu-latest # ADAPT: self-hosted when 2 × watch exceeds 340 min (24 h for 100%)
+    timeout-minutes: 360 # ADAPT: = MAX_JOB_MINUTES
+    environment: production # required reviewers = Release Owner: approving this job is the go to 100%
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+      SPEC: ${{ needs.plan.outputs.spec }}
+      NOTES: ${{ needs.plan.outputs.notes }}
+      STAGES: ${{ needs.plan.outputs.stages }}
+      STAGE: ${{ needs.plan.outputs.count }}
+      ROLLBACK_CMD: ${{ needs.plan.outputs.rollback }}
+      VERIFY_CMD: ${{ needs.plan.outputs.verify }}
+      DEPLOY_TOKEN: ${{ secrets.DEPLOY_TOKEN }} # ADAPT
+      MONITORING_TOKEN: ${{ secrets.MONITORING_TOKEN }} # ADAPT
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.plan.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Deploy 100%
+        run: |
+          set -euo pipefail
+          watch=$(node -e 'const s = JSON.parse(process.env.STAGES).find((x) => x.stage === Number(process.env.STAGE)); console.log(s.watchMinutes)')
+          cmd="./ci/deploy.sh --version $TAG --percent 100" # ADAPT: same as stage-1
+          bash -c "$cmd"
+          { echo "DEPLOY_CMD=$cmd"; echo "WATCH_MIN=$watch"; echo "STAGE_START=$(date -u +%Y-%m-%dT%H:%M:%SZ)"; } >> "$GITHUB_ENV"
+      - name: Watch, read the metric, decide (closed on exit 0, rollback on exit 1)
+        env:
+          READING_FILE: ${{ runner.temp }}/reading.json
+          QUERY_CMD: ./ci/canary-reading.sh # ADAPT: same as stage-1
+        run: |
+          set -uo pipefail
+          deadline=$(( $(date +%s) + 2 * WATCH_MIN * 60 ))
+          gate() { node "$SDLC_BIN/release-gate.mjs" check "$SPEC" --stage "$STAGE" --reading-file "$READING_FILE" --started "$STAGE_START" --now "$now" --require-baseline "$@"; }
+          while :; do
+            sleep $(( POLL_MINUTES * 60 ))
+            now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+            rm -f "$READING_FILE"
+            if ! bash -c "$QUERY_CMD" || [ ! -s "$READING_FILE" ]; then echo '{"value": null}' > "$READING_FILE"; fi
+            gate; code=$?
+            if [ "$code" = 3 ] && [ "$(date +%s)" -lt "$deadline" ]; then continue; fi
+            gate --log "$NOTES" --command "$DEPLOY_CMD" > /dev/null
+            case "$code" in
+              0) exit 0 ;;
+              1) echo "::error::rollback: running the spec rollback command"
+                 bash -c "$ROLLBACK_CMD"; rb=$?
+                 bash -c "$VERIFY_CMD"; vf=$?
+                 echo "::error::rollback exit $rb · verify exit $vf · compare the verify output with the expected result in spec ## Rollback (exit 0 alone does not prove it) · open an incident at SEV2 or higher; re-release needs a new go/no-go"
+                 exit 1 ;;
+              3) echo "::error::still hold at 2 × watch: the Release Owner chooses roll back (default) or stay"; exit 3 ;;
+              *) exit "$code" ;;
+            esac
+          done
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() }}
+        with:
+          name: deploy-log-stage-final
+          path: ${{ needs.plan.outputs.notes }}
