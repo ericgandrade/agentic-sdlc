@@ -435,6 +435,14 @@ Behaviour:
 
 ---
 
+**Task 5.1 implementation notes (recorded while executing):**
+- `release-gate.mjs plan` derives stages from spec §Release & observability: each exposure maps to the first release-ops row with equal or higher exposure, watch = max(spec, row minimum); a flag-only rollout is one 100% stage. No invented 10/50/100 default.
+- `check` order follows deployment-strategies §4: rollback (alert fired, spec threshold, baseline + 0.5 pp or × 1.10) beats hold (window, < 100 events, gap > 5 min, no value, `--require-baseline`) beats advance; exit 0 advance/closed · 1 rollback · 3 hold · 2 input.
+- `--log` inserts the §Deploy log row after the table and replaces the template placeholder; a test proves `approval-check` stays green after the append.
+- `templates/ci/deploy-canary.yml`: the plan job blocks before any deploy without a Release sign-off bound to the tag, with a placeholder baseline, or when 2 × watch exceeds MAX_JOB_MINUTES (24 h watches need a self-hosted runner). Every stage job uses environment `production`; exit 1 runs the spec rollback and verify commands and fails the run.
+- Known limit: `check` judges the spec alert metric and its baseline only; p95 for a non-latency alert and open SEV1/SEV2 stay with `prompts/stage-reader.md`.
+- Each stage job uploads its own Deploy log row as an artifact; the Release Engineer merges the rows into the release notes.
+
 ## Not doing (grill Q15)
 
 | Item | Why not |
