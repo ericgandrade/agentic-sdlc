@@ -53,7 +53,7 @@ Check the rows top to bottom; the first match wins.
 | 1 | User reports, or the session observed, an agent mistake | **pitfall** |
 | 2 | Quality bar requested, agents weakening checks, or a Full-path item without `CONSTRAINTS.md` | **constraints** |
 | 3 | Domain terms requested or ambiguous | **glossary** |
-| 4 | `adopt --upgrade` requested, or block exists and a day-1 gate file (Step 7b) is missing after an upgrade | **upgrade**: vendor (Step 7), Step 7b for the missing files only, `doctor` |
+| 4 | `adopt --upgrade` requested, or block exists and a day-1 gate file (Step 7b) is missing after an upgrade | **upgrade**: vendor (Step 7), Step 7b for the missing files only, Step 7c, `doctor` |
 | 5 | Installed version ≠ `.agentic-sdlc/bin/VERSION`, or `SHA256SUMS` check fails | **vendor** |
 | 6 | Branch protection or the `Enforcement:` line requested; rollout week 3 | **enforce** |
 | 7 | Top-level source directory added, removed or moved; code map > 90 days | **codemap** |
@@ -160,7 +160,7 @@ Write the host config for the host on the `Platform:` line into the context PR (
 Rules:
 - An existing file is never overwritten: show the diff against the template and leave the merge to the Tech Lead, as in Step 7b.
 - The Claude Code hooks run the vendored `.agentic-sdlc/bin/guard.mjs` (Step 7), so vendor first. Node absent or nothing vendored → write only `permissions.deny`: the `PreToolUse` hook blocks on failure and would refuse every edit.
-- After merge the guard refuses agent edits of `.agentic-sdlc/bin/`, `config.json`, CI files, CODEOWNERS, host permission files and the block, and every `git push`. Upgrade, re-vendor and refresh writes to those paths then run as a plan task whose `Files` list them, or by the human; the human pushes.
+- After merge the guard refuses agent edits of `.agentic-sdlc/bin/`, `config.json`, CI files, CODEOWNERS, host permission files and the block, and every `git push` except the attended push of the current feature branch. Upgrade, re-vendor and refresh writes to those paths then run as a plan task whose `Files` list them, or by the human; the human pushes.
 - `permissions: enforced` is written only after `doctor` check 6 reports the host `enforced`.
 
 ### Step 8 — Record the adoption ledger

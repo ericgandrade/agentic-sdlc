@@ -32,6 +32,12 @@ Not for writing the plan (`writing-plans`), single-change TDD discipline (`test-
 - "Resume the build from the ledger."
 - "Execute the plan in `docs/plans/2026-11-20-auth.md` and pause after each task."
 
+## What's New in v4.1.0
+
+- **`run-driver.mjs`** — unattended multi-session runs: frozen task queue, one run at a time, intent before each launch, stall detection, refused resume after a policy change, never pushes; a task is done only when the ledger, a green DoD gate, a clean tree and a changed task file agree.
+- **Token telemetry** — `run-ledger usage` reads host usage per session; coverage is `complete`, `partial` or `unavailable`, never an estimate. `--tokens` is no longer enforced.
+- The Exit step names `evidence record` / `evidence check`.
+
 ## What's New in v4.0.1
 
 - Step 5 names the real default: parallel when eligible (`references/parallel-tasks.md` §1), otherwise sequential.
@@ -106,10 +112,10 @@ No inventory IDs exist for Spec Kit, Kiro and AI-DLC; the methods-doc section is
 
 | Field | Value |
 |-------|-------|
-| Version | 4.0.1 |
+| Version | 4.1.0 |
 | Author | Eric Andrade |
 | Created | 2026-02-20 |
-| Updated | 2026-11-27 |
+| Updated | 2026-11-28 |
 | Platforms | GitHub Copilot CLI, Claude Code, OpenAI Codex, OpenCode, Gemini CLI, Antigravity, Cursor IDE, AdaL CLI |
 | Category | planning |
 | Tags | planning, execution, build, subagents, run-ledger, agentic-sdlc |

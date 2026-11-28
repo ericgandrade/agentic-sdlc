@@ -6,6 +6,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [3.2.0] - 2026-11-28
+
+The gates the method describes now run as scripts on the Standard path, with a migration path, so this is a minor release.
+
+### Added
+- **`evidence.mjs record/check`** (`verification-gate` 1.1.0): `record -- <cmd>` runs a command and appends `{name, cmd, acs, exit, stdoutSha256, tail, fingerprint, at, agent}` to `.agentic-sdlc/evidence/ledger.jsonl`; a run that changed the tree never counts. `check [--ac AC-n]` reports each AC green, red, stale or missing and exits 1 unless all are green on the current fingerprint. A torn last line is ignored and repaired by the next `record`.
+- **`approval-check.mjs`** (rules SO01–SO10): verifies each reached sign-off (role, person, explicit words, rev, 12-hex hash, head SHA or tag, time) and refuses a Test or Release approver who is the PR author unless a valid waiver covers it. The CI `agentic-sdlc/approvals` jobs run it from the base branch. **`audit-export.mjs`** writes a JSON and CSV bundle with the hashes and SSDF tags to `.agentic-sdlc/audit/`.
+- **Host-enforced authority guard** (`project-context` 1.4.0, Step 7c): `guard.mjs pre-tool` is a `PreToolUse` hook that fails closed. It refuses pushes outside the attended feature-branch push, merges into the default branch, tags, publish and deploy (G01), code writes before a valid Design sign-off on Standard and Full (G02), writes to the method's own config, CI, host-permission and instruction files (G03), and a new approved sign-off row without a human approval turn recorded in the last 15 minutes (G04). `guard.mjs human-turn` records each prompt for `UserPromptSubmit`. Host config templates for Claude Code, Copilot CLI, Codex, OpenCode and Gemini CLI live in `templates/host-config/`; `doctor` reports each host `enforced` or `prompt-only` and names Antigravity, Cursor and AdaL as hosts without controls.
+- **`trace-check.mjs`** (rules TR01–TR15): follows AC → plan task → commit `Refs:` → acceptance test → PR Trace row → release notes → ops reading, stage by stage, and fails on any orphan, an AC filter that selects 0 tests or is not anchored, or an ops reading older than 14 days. `--write` records `specs/NNN/trace.md`. The CI job `agentic-sdlc/trace` runs it.
+- **Decisions on Standard** (`writing-plans` 3.3.0): a seventh `## Tasks` column `Adds` marks tasks that add a component, data model or integration; each needs a `D-n` row in `## Decisions`, and on Full that row links an ADR. `plan-graph` fails `ADDS_INVALID`, `DECISION_MISSING`, `DECISION_ADR`, `DECISION_ROW` and `DECISION_COLUMNS`.
+- **`path-score.mjs`** and **`examples/paths/`** (`issue-triage` 1.1.0): the path rubric as code (size, risk and the known file count). `--from-spec` refuses a route-down and `--diff` flags a Build file-bound escalation. Six example cases are run by the tests, so they cannot drift. The CI spec job runs it.
+- **`metrics.mjs`** (`retrospective` 1.1.0): lead time, change-failure rate, loop rounds, escalations and reverts per cycle from git and local records, with no per-person data. `--record --cycle` appends to `.agentic-sdlc/metrics/history.jsonl`; the trend rule exits 1 until the retro carries the required action.
+- **`run-driver.mjs`** (`executing-plans` 4.1.0): unattended multi-session Build runs. It freezes the task queue at start, holds one run at a time with a lock and cooperative abort, writes intent before each launch, stops stalled sessions, refuses a resume after a policy-layer change, never pushes, and accepts a task as done only when the ledger, a green DoD gate, a clean tree and a changed task file agree.
+- **Token telemetry**: `run-ledger usage` reads host usage per session (a Claude Code transcript or a generic usage JSON) and never estimates. Each task and the run carry coverage `complete`, `partial` or `unavailable`; absence is never 0. The PR and `status` show tokens with the coverage label.
+- **Extension interface 1.1.0** (backward compatible): a new `agents` point with an optional `trigger`, rules EX08 (brief shape) and EX09 (an extension never grants push, merge, deploy or sign-off authority). `ext-shims.mjs` writes deterministic per-host shims and `--check` fails on drift; `customize.mjs` writes a pinned extension skeleton and runs `ext-check`; `status.mjs --topic extensions` lists the installed extensions. New example `examples/extensions/migration-checker/`.
+- **`review-route.mjs`** (`multi-axis-code-review` 1.1.0): an opt-in `review.secondModel` key in `.agentic-sdlc/config.json` runs one of lenses L2–L4 on a second model; L1 stays on the primary. The routed lens's findings carry the model; triage is unchanged.
+- **`eval-check.mjs`** (rules EV01–EV07, `skill-creator` 2.2.0) validates every `evals.json` and trigger-eval set, with floors for the `agentic-sdlc` bundle and, with `--results`, a pass-rate threshold. The `skill-creator` trigger-eval runner now reads every tool call to the end of the run instead of stopping at the first non-`Skill` call. `.github/workflows/evals.yml` runs the model evals on manual dispatch only, when an API key is set.
+- **`release-gate.mjs`** (`deployment-pipeline` 1.1.0): `plan` derives the canary stages and watch windows from spec §Release & observability; `check` decides rollback (exit 1), hold (exit 3) or advance (exit 0) from a metric reading and its baseline and can append the §Deploy log row. `templates/ci/deploy-canary.yml` blocks before any deploy without a Release sign-off bound to the tag and, on rollback, runs the spec's rollback and verify commands and fails the run.
+
+### Changed
+- **Token diet** (`agentic-sdlc` 2.3.0): `default-path.json` entries may name a section (`path#Heading`) and nine references now load by section; duplicated rules became pointers. Scripts, CI templates, examples and the other non-default rows moved from the router to the new `references/module-index.md`. The default path went from 120,907 to 112,385 proxy tokens; the budget is locked at 112,478 and may not rise. No rule, bound or sign-off was removed.
+- **GO and the Test sign-off** require `evidence check` exit 0, `trace-check` exit 0 and the repository's CI checks green on the reviewed SHA.
+- **SO08 scope**: approver = PR author is refused for the Test and Release sign-offs only; a Specify or Design approver may open the PR.
+- **`spec-lint` AP05** also refuses non-approval phrases (not approved, rejected, revoked, void, pending) in the exact words.
+- **Push rule of the guard**: attended mode may push the current feature branch; the default branch, tags, `--all`, `--mirror`, deletions, `+` refspecs and any push during an open unattended run are refused.
+- **`run-ledger --tokens`** is still recorded but no longer enforced; `max_tokens` is enforced only on complete host usage coverage.
+- Ops readings fail `trace-check` (exit 1) instead of warning: no reading by release + 14 days, or a latest reading older than 14 days while the watch period is open.
+- The evidence fingerprint also ignores `.agentic-sdlc/audit/`, `.agentic-sdlc/metrics/` and `specs/NNN/trace.md`, so the audit bundle, the metrics history and the trace record never stale an evidence row.
+
+### Migration
+Existing adopters:
+1. Update the skills, then re-vendor the scripts (`project-context` vendor mode). This adds `evidence`, `approval-check`, `audit-export`, `guard`, `trace-check`, `path-score`, `metrics`, `run-driver`, `ext-shims`, `customize`, `review-route`, `eval-check` and `release-gate`.
+2. Run `project-context adopt --upgrade`. It adds the host guard template for the detected host (Step 7c) and the CI files that are missing; it never overwrites an existing file. Merge the new steps of `templates/ci/agentic-sdlc.yml` (or `gitlab-ci.yml`) into an existing workflow by hand.
+3. With extensions, run `node .agentic-sdlc/bin/ext-shims.mjs` and commit `.agentic-sdlc/extensions/.shims/`, or the CI step `ext-shims --check` fails.
+4. Run `node .agentic-sdlc/bin/doctor.mjs` and fix every `fail`.
+5. New Standard and Full plans add the `Adds` column and `## Decisions`. Approved plans keep their hash and only warn `DECISIONS_UNKNOWN`. Details: `skills/agentic-sdlc/references/upgrading.md`.
+
 ## [3.1.0] - 2026-11-27
 
 Behaviour changes with a migration path, so this is a minor release.

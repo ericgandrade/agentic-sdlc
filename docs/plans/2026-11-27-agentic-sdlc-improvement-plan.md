@@ -6,6 +6,8 @@
 
 **Scope decision (owner, 2026-11-27).** The plan has no pilot, external test or independent re-score. Everything that can be built and verified in the repository is done here; the owner will try the method on a real project of their own.
 
+**Release decision (owner, 2026-11-28).** One minor release, v3.2.0, covers Phases 3–5. Rows 3.6 and 4.9 and a Phase 5 release are merged into it; there is no v3.3.0 or v3.4.0 for this plan.
+
 **Objective and tie-break (grill Q1).** Two objectives, in this order:
 1. **Adoptable by a real team**: time to first merged change, ceremony per feature, tokens per feature, escaped defects.
 2. **Keep first place** under the frozen rules.
@@ -323,6 +325,16 @@ Behaviour:
 | 3.5 | Decisions on Standard | F6 → 2 | `plan.md` `## Decisions` is required on Standard for any task that adds a component, data model or integration. `plan-graph --check` exit 1 when such a task has no decision row | plan without decisions on a new component → 1 |
 | 3.6 | Release v3.2.0 | — | As in Task 1.8 | — |
 
+Release note: one minor release v3.2.0 covers Phases 3–5; rows 3.6 and 4.9 and a Phase 5 release are merged into it (owner, 2026-11-28).
+
+**Task 3.6 implementation notes (recorded while executing):**
+
+- `release.js minor` bumped package, plugin, README, cli-installer README and CLAUDE.md to 3.2.0. `npm version` staged `package.json` and its lock through the `"version": "git add -A"` script; they were unstaged. The index scripts needed PyYAML and were re-run after the skill README bumps.
+- `upgrading.md`: the `## 3.1.0` heading, replaced when the Task 4.3 stub was added, was restored above its body; the 3.2.0 section now covers every Phase 3–5 behaviour change.
+- `project-context` mode row 4 (upgrade) now names Step 7c, and the Step 7c push wording matches G01 (the attended feature-branch push is allowed).
+- `adopt --upgrade` never overwrites an existing CI workflow, so the new template steps (path-score, ext-shims --check, approval-check, the trace job) are merged by hand; CHANGELOG and `upgrading.md` say so.
+- Skill bumps follow the owner's list. Also changed in Phases 3–5 but not bumped: `operations-and-incidents`, `security-hardening`, `spec-driven-development`, `systematic-debugging`, `test-driven-development`.
+
 **Task 3.1 implementation notes (recorded while executing):**
 
 - `--ac` is repeatable and accepts comma lists; `lib/cli.mjs` `parseArgs` keeps only the last value of a flag, so `evidence.mjs` collects `--ac` itself.
@@ -384,6 +396,8 @@ Behaviour:
 | 4.7 | Evals with thresholds | F34 → 2 | Runs `evals.json` with the `skill-creator` runner in CI against a pass threshold and publishes the results. A skill that does not beat the bare model is retired |
 | 4.8 | Optional: reviewers on a different model | C5 robustness | One review lens may run on a second model when the host allows it. Opt-in |
 | 4.9 | Release v3.3.0 | — | — |
+
+Release note: one minor release v3.2.0 covers Phases 3–5; rows 3.6 and 4.9 and a Phase 5 release are merged into it (owner, 2026-11-28).
 
 **Task 4.1 implementation notes (recorded while executing):**
 

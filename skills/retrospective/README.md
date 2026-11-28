@@ -72,10 +72,10 @@ The agent drafts the record and the agenda, then ends its turn. The human facili
 
 | Field | Value |
 |-------|-------|
-| Version | 1.0.0 |
+| Version | 1.1.0 |
 | Author | Eric Andrade |
 | Created | 2026-11-24 |
-| Updated | 2026-11-24 |
+| Updated | 2026-11-28 |
 | Platforms | GitHub Copilot CLI, Claude Code, OpenAI Codex, OpenCode, Gemini CLI, Antigravity, Cursor IDE, AdaL CLI |
 | Category | planning |
 | Tags | agentic-sdlc, retrospective, operate, continuous-improvement, metrics, outcome-decision, agents-md |

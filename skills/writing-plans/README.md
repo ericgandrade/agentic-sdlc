@@ -29,6 +29,10 @@ Not for: writing the spec (`spec-driven-development`), choosing between options 
 - "Plan renaming `customer_id` to `account_id` across the monorepo."
 - "No spec — write a plan for moving the worker from cron to a queue; we run it tomorrow in a fresh session."
 
+## What's New in v3.3
+
+- **Decisions on Standard** — a seventh task column `Adds` (`component`, `data model`, `integration` or `—`) and a `## Decisions` section (`D-n` rows; on Full each links an ADR). `plan-graph` fails a marked task with no decision row; a plan without the column only warns `DECISIONS_UNKNOWN`.
+
 ## What's New in v3.2
 
 - **Depth references** — `plan-format.md`, `slicing.md` and `self-review-and-readiness.md` hold the column rules, slicing catalogue and readiness material; SKILL.md restructured into Steps 0–9 with an anti-rationalization table and a References section
@@ -101,10 +105,10 @@ Credits kept from earlier versions: Superpowers `writing-plans` (bite-sized TDD 
 
 | Field | Value |
 |-------|-------|
-| Version | 3.2.0 |
+| Version | 3.3.0 |
 | Author | Eric Andrade |
 | Created | 2026-02-20 |
-| Updated | 2026-11-24 |
+| Updated | 2026-11-28 |
 | Platforms | GitHub Copilot CLI, Claude Code, OpenAI Codex, OpenCode, Gemini CLI, Antigravity, Cursor IDE, AdaL CLI |
 | Category | planning |
 | Tags | agentic-sdlc, planning, implementation-plan, task-graph, task-breakdown, vertical-slices, design-sign-off, tdd |
