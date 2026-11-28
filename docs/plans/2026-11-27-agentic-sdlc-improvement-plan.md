@@ -435,6 +435,13 @@ Behaviour:
 
 ---
 
+**Task 4.8 implementation notes (recorded while executing):**
+- Opt-in key `review.secondModel {lens, host, model}` in `.agentic-sdlc/config.json`; absent → every lens on the primary. One lens only, L2–L4.
+- L1 stays on the primary (RR02, exit 1): its confirmed Critical ends the round before L2–L4, so one model reads the spec in every round; the primary Reviewer still verifies every second-model finding.
+- `review-route.mjs` prints per lens `subagent` (same host with a model override), `process` (separate read-only CLI run) or `primary` with the reason for Antigravity, Cursor and AdaL. Unknown lens or host → 1; malformed config → 2.
+- Wired into `multi-axis-code-review` Step 4: exit ≠ 0 dispatches nothing; a routed lens carries `model: <id>` on its findings and in its Lenses-row Context cell; merge, dedup and triage unchanged. Zero net chars in that SKILL.md.
+- Per-host commands and read-only settings are in `platforms.md` §5. Codex, OpenCode and Claude flags checked with `--help`; Gemini and Copilot from their documented options.
+
 **Task 5.1 implementation notes (recorded while executing):**
 - `release-gate.mjs plan` derives stages from spec §Release & observability: each exposure maps to the first release-ops row with equal or higher exposure, watch = max(spec, row minimum); a flag-only rollout is one 100% stage. No invented 10/50/100 default.
 - `check` order follows deployment-strategies §4: rollback (alert fired, spec threshold, baseline + 0.5 pp or × 1.10) beats hold (window, < 100 events, gap > 5 min, no value, `--require-baseline`) beats advance; exit 0 advance/closed · 1 rollback · 3 hold · 2 input.

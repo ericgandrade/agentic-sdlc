@@ -19,6 +19,7 @@ The router Module Index (`SKILL.md`) lists the modules a Standard work item load
 | `scripts/eval-check.mjs` | CI on `skills/*/evals`; after the opt-in eval workflow (`--results <dir>`) |
 | `scripts/release-gate.mjs` | Release rehearse and rollout (skill `deployment-pipeline` Steps 7–8): canary plan from spec §Release & observability; per-stage advance (0) / hold (3) / roll back (1) / input (2); §Deploy log row |
 | `templates/ci/deploy-canary.yml` | Automated canary with metric-triggered rollback (skill `deployment-pipeline` Steps 4 and 8) |
+| `scripts/review-route.mjs` | Test stage Step 4 (skill `multi-axis-code-review`): host and model per lens; opt-in `review.secondModel` (`platforms.md` §5) |
 | `scripts/path-score.mjs` | Discover path score (issue-triage Step 5); Build file-bound and route-down check (`references/paths.md` §4) |
 | `examples/paths/` | Path scoring cases; what Quick keeps; `path-score` test fixtures |
 | `scripts/budget-check.mjs`, `ext-check.mjs` | CI on `skills/**`; before loading any extension |

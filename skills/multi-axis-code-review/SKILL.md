@@ -78,7 +78,7 @@ Verify L1's findings at once (Step 6 procedure). L1 with ≥ 1 confirmed Critica
 
 ### Step 4 — Stage 2: L2, L3, L4
 
-Dispatch all three in fresh contexts, in parallel when the platform runs concurrent subagents, else one after another. Do not read any result until all are dispatched. No subagents → three separate passes, each from a cleared context with only that lens's package, each labelled `self-review`.
+Run `node <scripts>/review-route.mjs` (exit ≠ 0 → dispatch nothing; a human fixes `review.secondModel`). Dispatch all three in fresh contexts, in parallel when the platform runs concurrent subagents, else in turn; a lens routed to a second model runs there (`../agentic-sdlc/references/platforms.md` §5) with `model: <id>` on its findings and Lenses row. Read no result before all are dispatched. No subagents → a `self-review` pass per lens (Step 3).
 
 Each lens returns `Ln-k · file:line-range · cause · statement · evidence · proposed: <severity>`, the list of checks performed (also when it found nothing), and a **Declined to judge** list (behaviour considered and set aside, one line each with the reason; `none` when empty).
 
@@ -92,8 +92,6 @@ When every dispatched lens has returned:
 2. **Dedup key:** same file, line ranges overlapping after widening each by ± 3 lines, and same cause (`spec`, `design`, `plan`, `code`, `test`, `env`) with one defect statement — two statements share a cause when fixing one fixes the other.
 3. Keep one finding per collision with the highest proposed severity, every lens that raised it (`L2, L4`) and the most specific evidence. Record each collision on one line (`L3-1 + L4-2 → F-1`).
 4. Number merged findings `F-1..n`. IDs are never renumbered or reused across rounds. A raw finding missing from every merged row → merge incomplete → no verdict.
-
-Severity is not ranked across axes: each finding is rated on its own definition, and the summary names the worst finding per axis, never one overall winner.
 
 ### Step 6 — Verify, then rate
 

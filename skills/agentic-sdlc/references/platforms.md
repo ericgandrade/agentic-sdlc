@@ -1,6 +1,6 @@
 # Agentic SDLC — Platforms: Install, Mapping and Degradation
 
-Load this file during `project-context` setup on a new platform, when the router finds that the host lacks subagents, shell access, permissions or CI, when `doctor` reports `enforcement: prompt-only`, and when choosing a model per role (§5). It maps the method's abstract actions (dispatch an agent, read, edit, run a command, restrict a tool) onto the eight supported platforms and states exactly what the method does when a capability is missing. The method itself is plain Markdown: Node ≥ 18 is needed only for the script gates, and every gate has a Markdown-only equivalent (§4).
+Load this file during `project-context` setup on a new platform, when the router finds that the host lacks subagents, shell access, permissions or CI, when `doctor` reports `enforcement: prompt-only`, and when choosing a model per role or a second review model (§5). It maps the method's abstract actions (dispatch an agent, read, edit, run a command, restrict a tool) onto the eight supported platforms and states exactly what the method does when a capability is missing. The method itself is plain Markdown: Node ≥ 18 is needed only for the script gates, and every gate has a Markdown-only equivalent (§4).
 
 ## 1. Capability probe (mechanism 15.1)
 
@@ -102,6 +102,27 @@ Guidance only: the method names no vendor and runs on any model the host offers.
 | Tech Writer, Release Engineer, SRE (routine readings), Scrum Master (progress lines) | Fast | Template-driven output with checks after it |
 
 Prefer a review lens on a tier no smaller than the one that wrote the code. The tier never changes a bound, an approval or the evidence rule.
+
+### One review lens on a second model (opt-in)
+
+A different model misses different defects, so one of L2, L3 or L4 may run on a second model. A human sets it in `.agentic-sdlc/config.json` (an S20 path: agents never edit it):
+
+```json
+{ "review": { "secondModel": { "lens": "L4", "host": "codex", "model": "<model-id>" } } }
+```
+
+Absent key → every lens on the primary. L1 never moves: its confirmed Critical ends the round before L2–L4 run, and the spec reading it checks must be the same in every round; `review-route` refuses it (exit 1). The second model's tier follows the rule above. `multi-axis-code-review` Step 4 runs `node <scripts>/review-route.mjs [--host <primary>]` before dispatch; it prints per lens `primary`, `subagent` (same host, model override) or `process` (separate CLI run), with the command. Exit 1: lens not L2–L4, or unknown host. Exit 2: unparsable or malformed config.
+
+| Host (`host`) | How the lens runs on `<model-id>` | Read-only in that run |
+|---|---|---|
+| Claude Code (`claude-code`) | Primary on Claude Code: `Agent` tool with `model: <model-id>`, where `<model-id>` is one of the values that tool lists (or a `.claude/agents/<lens>.md` file with `model:`). Otherwise `claude -p --model <model-id>` (an alias or a full model name) | `--permission-mode plan`; the subagent gets read tools only |
+| OpenCode (`opencode`) | Primary on OpenCode: `.opencode/agent/<lens>.md` with `mode: subagent` and `model:`. Otherwise `opencode run -m <provider/model> --agent <lens agent>` | Agent `permission`: `edit: deny`, `bash: deny` |
+| OpenAI Codex (`codex`) | `codex exec -m <model-id>`, one process per lens | `-s read-only` |
+| Gemini CLI (`gemini`) | `gemini -m <model-id> -p <package>` | `--approval-mode default` (no auto-approved edits) |
+| GitHub Copilot CLI (`copilot-cli`) | `copilot --model <model-id> -p <package>` | `--deny-tool write --deny-tool shell` |
+| Antigravity, Cursor IDE, AdaL CLI | No model switch the method can drive: the lens stays on the primary; `review-route` prints `primary (host cannot switch model: <host>)` and the Lenses row records it | — |
+
+The lens package, prompt and output format are the same as on the primary; the second run sees only its package (L4: the diff only). Record `model: <model-id>` in the Lenses row Context cell (for example `separate process · model: <model-id>`) and on each of that lens's raw findings. Merge, dedup key, verify-then-rate and routing do not change: the Reviewer on the primary verifies every finding at the reviewed SHA before any severity. A scoped re-review (`multi-axis-code-review` Step 9) re-runs that lens on the same route, so the model that raised a finding checks its fix. A failed second-model run follows the lens-failure rule (retry once, then `lens not run`); it never falls back to the primary without a record. The second host's CLI and credentials are the team's setup; the method installs neither.
 
 ## Sources
 

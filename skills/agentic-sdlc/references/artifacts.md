@@ -38,7 +38,7 @@ Decision rule: 1 existing convention found → map the artifacts below onto it a
 │   └── ops.md                         # indicator readings and incidents after release
 └── .agentic-sdlc/
     ├── bin/  VERSION  SHA256SUMS      # vendored scripts (project-context setup)
-    ├── config.json                    # project overrides (budgets read by run-ledger); never touched by upgrades
+    ├── config.json                    # overrides (budgets, review.secondModel); never touched by upgrades
     ├── runs/<id>/                     # run-ledger + preflight: ledger.jsonl, preflight.json, result.json
     ├── runs/preflight.json            # preflight without --run
     ├── evidence/ledger.jsonl          # fingerprint-bound evidence records (evidence)
@@ -81,7 +81,7 @@ Quick-path items create no `specs/` folder: the issue holds the acceptance test 
 | Preflight record | `.agentic-sdlc/runs/<id>/preflight.json` | generated | Build · `preflight` | every `executing-plans` run | `preflight` exit code |
 | Driver state and report | main checkout `.agentic-sdlc/runs/<id>/`: `queue.json`, `journal.jsonl`, `report.md`, `report.json`; lock `.agentic-sdlc/runs/driver.lock` | generated | Build · `run-driver` | unattended runs across sessions | `run-driver status` |
 | Run worktree | `../<repo>-sdlc-<id>` on `sdlc/NNN-<id>` | generated | Build · `run-ledger start --mode unattended` | unattended runs | `preflight` (isolation) |
-| Project config | `.agentic-sdlc/config.json` | — (`budgets` keys, `references/autonomous.md` §4) | Discover · `project-context` | when budgets differ from the defaults | `run-ledger start` |
+| Project config | `.agentic-sdlc/config.json` | — (`budgets`: `references/autonomous.md` §4; `review.secondModel`: `platforms.md` §5) | Discover · `project-context` | budgets lowered; second review model | `run-ledger start`, `review-route` |
 | Evidence ledger | `.agentic-sdlc/evidence/ledger.jsonl` | generated | Build, Test · `evidence record` | all paths | `evidence check` |
 | Release notes | release / `CHANGELOG.md`; neither → `specs/NNN-slug/release-notes.md` (Quick: `docs/releases/<issue>.md`) | `templates/release-notes.md` | Release · Release Engineer | production releases | release checklist |
 | Runbook | `docs/runbooks/<service>.md` | `templates/runbook.md` | Release · Release Engineer | operated behaviour changes; always on Full | Release NO-GO when "last verified" > 90 days |
