@@ -113,6 +113,30 @@ The human then reviews the branch, pushes it and opens the PR from `templates/pr
 
 Unattended mode requires Node: the halt list, budgets and isolation are script-enforced. Node absent → refuse unattended mode and run attended with the manual Loop ledger in `plan.md`.
 
+## 9. Multi-session driver (`run-driver`)
+
+Use `scripts/run-driver.mjs` for an unattended run that spans sessions, only on an explicit request and never before the first merged PR (it stays off the first path). The driver makes no model call. It starts one fresh agent session per task and judges each session from the ledger, git and the DoD gate, never from what the agent says.
+
+```bash
+node <skill>/scripts/run-driver.mjs start --plan specs/007-rate-limit/plan.md --run r2 [--tasks T2,T3] [--max-sessions 4]
+node <skill>/scripts/run-driver.mjs resume --run r2 [--tasks T3]   # the queue may only narrow
+node <skill>/scripts/run-driver.mjs abort --run r2                 # stops before the next session
+node <skill>/scripts/run-driver.mjs status --run r2
+```
+
+| Element | Rule |
+|---|---|
+| **Start** | The driver preflight must pass: no explicit `pushurl`, at least one DoD command, and the guard hook for the default launcher. Then `run-ledger start --mode unattended` runs (§1), and the queue, the policy-layer hashes and a control-plane snapshot are frozen in `.agentic-sdlc/runs/<id>/queue.json` in the main checkout |
+| **One run at a time** | `.agentic-sdlc/runs/driver.lock` holds the pid and the run ID. A lock with a live pid refuses the run (exit 1). A stale lock is reported and needs `--steal-stale` |
+| **Per task** | Check the abort file → `run-ledger status` → `resume` + `preflight`, each in its own process group → append `intent` to `journal.jsonl` → launch one session → record `exited` → judge the outcome. After a crash, resume re-enters at the recorded intent, and that intent does not count as an attempt |
+| **Session** | Default launcher: `claude -p` with the brief on stdin (verify its flags against the host docs; it needs the guard hook). `--launcher "<cmd>"` runs any other command. The environment comes from an allowlist plus `--pass-env`; forge tokens are always removed. Push URLs are rewritten to an unusable scheme, which guards against accidents, not against a hostile agent |
+| **Done** | Rules checked in order; the first failure decides: ledger `done` recorded after the intent · DoD gate green now · clean tree · the task's plan Files changed since launch · launch commit is an ancestor of HEAD. A refused claim → halt `authority` |
+| **Stops** | No activity for `--stall-min` (15), or a session over `--session-min` (90) → the process group is killed and the attempt counts. `--max-attempts` (2) spent → halt `budget`. Exit 126/127 → environment fault: paused, no attempt counted. A protected path (guard S20 list, case-insensitive, plan Files excepted) or a control-plane change → halt `authority`. Torn ledger line → exit 2, `NEEDS_HUMAN`, the ledger is not touched |
+| **Resume** | The driver never acknowledges a halt: the human runs `run-ledger resume --ack` first. A changed policy layer (AGENTS.md block or `sdlc-dod`, `config.json`, host or personal settings, driver defaults) refuses the resume until `--accept-policy` |
+| **End** | `run-ledger finish` runs only when every plan task is `done`. Every stop writes `report.md` and `report.json` next to `queue.json`. Exit: 0 DONE or queue done · 1 refused or blocked · 2 input or corrupt ledger · 3 paused (halt, environment fault, abort, session bound) |
+
+On Windows a process group cannot be signalled; the driver ends the session's process tree with `taskkill /T /F`.
+
 ## Sources
 
-Isolation by worktree and the halt-before-destructive-action rule adapted from Superpowers `using-git-worktrees` and `subagent-driven-development` (MIT); budgets and halt list are original.
+Isolation by worktree and the halt-before-destructive-action rule adapted from Superpowers `using-git-worktrees` and `subagent-driven-development` (MIT); budgets and halt list are original. §9: completion judged from files and never from model prose, stall timeouts and a driver that never pushes are mechanisms described in our own words after BMad `bmad-loop` (MIT).

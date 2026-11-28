@@ -67,6 +67,7 @@ Load `../../agentic-sdlc/references/autonomous.md` in full before the first unat
 | Budgets | 15 tasks · 5 build-test rounds per task · 4 active hours · 300 agent turns · tokens when configured; lowered, never raised |
 | Never | Push, merge, rebase the base branch, deploy, release, tag, read secrets, install globally, weaken a check |
 | End | `run-ledger finish` → `DONE` (exit 0) · `BLOCKED` (exit 1) · `NEEDS_HUMAN` (exit 3); the human pushes and opens the PR |
+| Across sessions | Run the queue with `run-driver.mjs start --plan … --run <id>`, which starts one fresh session per task. The driver judges each session from the ledger, git and the DoD gate, never acknowledges a halt and never pushes (`autonomous.md` §9) |
 
 Per-task review in unattended mode runs as in attended mode (subagent or labelled self-review pass); a review-fix bound is a halt `loop-bound` like any other breaker.
 

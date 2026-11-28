@@ -136,14 +136,14 @@ Then `run-ledger task --run r1 --task T3 --state done --commit <sha>` (refused w
 
 ### Step 7 — Unattended mode
 
-Entry only on the words "run unattended" for a named `specs/NNN-slug/plan.md` on the Standard or Full path, with valid Specify and Design sign-offs and enforced mode. Anything missing → `REFUSED` with the missing items named; stay attended. Load `../agentic-sdlc/references/autonomous.md` before the first command.
+Entry only on the words "run unattended" for a named `specs/NNN-slug/plan.md` on the Standard or Full path, with valid Specify and Design sign-offs and enforced mode. Anything missing → `REFUSED` with the missing items named; stay attended. Load `../agentic-sdlc/references/autonomous.md` before the first command; its §9 `run-driver.mjs` runs one fresh session per task.
 
 ```bash
 node <scripts>/run-ledger.mjs start --run r2 --plan specs/007-rate-limit/plan.md --mode unattended
 cd ../<repo>-sdlc-r2 && node <scripts>/preflight.mjs --run r2 --plan specs/007-rate-limit/plan.md --mode unattended
 ```
 
-Sequential, graph order. Per task: `check` → `task started` → red → rounds → per-task review → DoD → commit → `task done` → `check`. No checkpoints; the run stops at the first halt (`run-ledger halt --reason`): `loop-bound`, `path-escalation`, `spec-design-cause`, `dependency-added`, `secret-detected`, `out-of-plan-files` (> 3 files; files in the `acceptance-tests.md` Map count as in-plan), `red-baseline`, `approval-void`, `budget` (15 tasks, 5 build-test rounds per task, 4 active hours, 300 turns, tokens when configured) or `authority` (push, merge, deploy, release, tag, secret access, destructive command). Halt → `NEEDS_HUMAN`, stop at once, print the brief. Never push. `finish` writes the run result; the human reviews, pushes and opens the PR.
+Sequential, graph order. Per task: `check` → `task started` → red → rounds → per-task review → DoD → commit → `task done` → `check`. No checkpoints; the run stops at the first halt (`run-ledger halt --reason`): `loop-bound`, `path-escalation`, `spec-design-cause`, `dependency-added`, `secret-detected`, `out-of-plan-files` (> 3 files; files in the `acceptance-tests.md` Map count as in-plan), `red-baseline`, `approval-void`, `budget` (§4 of that file) or `authority` (push, merge, deploy, release, tag, secret access, destructive command). Halt → `NEEDS_HUMAN`, stop at once, print the brief. Never push. `finish` writes the run result; the human reviews, pushes and opens the PR.
 
 ### Step 8 — Resume
 

@@ -62,8 +62,9 @@ const PROTECTED = [
   (p) => /^\.claude\/settings(\.[\w-]+)?\.json$/.test(p) || p === '.codex/config.toml' || p === 'opencode.json' || p === '.gemini/settings.json',
   (p) => p.startsWith('.github/agents/'),
 ];
-const isProtected = (rel) => PROTECTED.some((f) => f(rel));
-const BLOCK_FILES = ['AGENTS.md', 'CLAUDE.md'];
+// Shared with run-driver.mjs (roadmap G5), so both use one list.
+export const isProtected = (rel) => PROTECTED.some((f) => f(rel));
+export const BLOCK_FILES = ['AGENTS.md', 'CLAUDE.md'];
 const NON_CODE = ['specs/', 'docs/', '.agentic-sdlc/runs/', '.agentic-sdlc/evidence/'];
 
 const posix = (p) => p.split(sep).join('/');
@@ -168,7 +169,7 @@ function recentApproval(root, session, at = Date.now()) {
   return false;
 }
 
-const blockOf = (md) => {
+export const blockOf = (md) => {
   const m = (md || '').match(/<!-- AGENTIC-SDLC:BEGIN -->[\s\S]*?(<!-- AGENTIC-SDLC:END -->|$)/);
   return m ? m[0] : null;
 };
