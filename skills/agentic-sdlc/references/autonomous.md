@@ -75,7 +75,9 @@ For each task in graph order (first task whose state is not `done` and whose `Bl
 | `max_rounds` | 5 build-test rounds per task | lowers the B3 bound |
 | `max_hours` | 4 active hours (gaps > 30 min between events are idle) | ledger timestamps |
 | `max_turns` | 300 agent turns | `--turns N` passed on any command |
-| `max_tokens` | off unless configured | `--tokens N` |
+| `max_tokens` | off unless configured | Host usage from `run-ledger usage` (input + output + cache read + cache write), never estimated. Enforced only when coverage is `complete`; otherwise `status`, `check` and `result.json` report `not enforceable (coverage partial\|unavailable)`. The self-reported `--tokens N` is recorded, never enforced |
+
+Token coverage per task: `complete` (every recorded session has usage), `partial`, or `unavailable` (no usage, or no usage event; never 0). `run-driver` passes `SDLC_TRANSCRIPT_FILE` and `SDLC_USAGE_FILE` to the launcher and ingests whichever it writes; a session without one counts as unavailable. Coverage counts only the sessions recorded, so in attended mode ingest every session's transcript.
 
 Set lower values in `.agentic-sdlc/config.json` `{"budgets": {"max_hours": 2}}` or with flags at start. A value above the ceiling → exit 2: budgets are lowered, never raised.
 

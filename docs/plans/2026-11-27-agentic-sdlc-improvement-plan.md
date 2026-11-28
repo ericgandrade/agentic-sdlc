@@ -420,6 +420,14 @@ Behaviour:
 - `examples/paths/` holds 6 cases whose `path-score` blocks are run by the test; the paths.md §2 scored-examples table is pinned too.
 - Wired into issue-triage Step 5, paths.md §1/§4, the router Step 1 and the CI spec job (`--from-spec --diff`, guarded, base-branch checker).
 
+**Task 4.6 implementation notes (recorded while executing):**
+- `run-ledger usage` reads only a usage file it is given (a Claude Code transcript or generic JSON) and never estimates. Absence is labelled `unavailable`, never 0.
+- `max_tokens` counts host usage only and is enforced only when coverage is complete; otherwise it is reported as not enforceable. The self-reported `--tokens` counter is no longer enforced.
+- Transcript lines are deduplicated by `message.id` (observed behaviour, not documented).
+- `run-driver` ingests per session through driver-chosen paths; the default `claude -p` launcher writes none yet, so its runs report `unavailable`.
+- The usage path sits outside the worktree but the session's process tree can still write to it, so the numbers are not tamper-proof.
+- "complete" means complete over the sessions recorded: in attended mode, ingest every session.
+
 **Task 4.7 implementation notes (recorded while executing):**
 - Scope (owner decision: no external tests, no model or API key in CI): trigger evals only. Pass rates are not published. The retire rule is guidance in `skill-creator/SKILL.md` Step 4.3. No skill was retired. Nothing runs `evals.json` output evals or compares a skill with the bare model in CI; that needs the with/without-skill grading workflow.
 - Runner fix: `run_eval.py` kept only the first tool call, so `ToolSearch`/`Bash`/`Glob` first meant 0/12 positives on `project-context`. `TriggerDetector` now reads to the final `result` event or the timeout. Matching is exact: temporary command, bare name or `<plugin>:<skill>` for `Skill`; command file or `/<skill>/SKILL.md` for `Read`. `--eval-set` takes a list or `{"queries": [...]}`. Tested with 11 stdlib `unittest` cases on recorded stream-json fixtures.

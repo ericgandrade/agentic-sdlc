@@ -38,7 +38,7 @@ DoD (`sdlc-dod`) and acceptance criteria are separate rows. A row counts only wi
 
 ### Loop ledger
 
-Rows from `run-ledger render` (or kept by hand on Quick), `references/loops.md` §3. "none" when every task passed first time.
+`run-ledger render`: rows, then tokens per task with coverage (Quick: by hand, `references/loops.md` §3). No rows: "none".
 
 | Date | Task | Loop | Round | Failure signature | Cause | Tried | Result |
 |---|---|---|---|---|---|---|---|

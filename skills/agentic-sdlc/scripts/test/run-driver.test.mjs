@@ -247,3 +247,31 @@ test('help names the default launcher template; status reads a run without chang
   const missing = drive(p, ['status', '--run', 'nope']);
   assert.equal(missing.code, 2);
 });
+
+test('4.6: usage the launcher writes to the driver-chosen path is ingested per session; a session without it is unavailable', () => {
+  const p = project();
+  const U = join(HERE, 'fixtures', 'run-ledger', 'usage');
+  const usage = { T1: join(U, 'session-a.jsonl'), T2: join(U, 'generic.json') };
+  const r = drive(p, ['start', '--plan', PLAN, '--run', 'u1'], { env: { FAKE_USAGE: JSON.stringify(usage) }, passEnv: ['FAKE_USAGE'] });
+  const w = wt(p, 'u1');
+  assert.equal(r.code, 0, r.out + r.err);
+  const paths = JSON.parse(readFileSync(join(p.out, 'usage-paths-T1.json'), 'utf8'));
+  assert.equal(paths.length, 2);
+  for (const f of paths) assert.ok(f && !f.startsWith(w), `usage path ${f} is outside the worktree the agent edits`);
+  const tok = ledgerStatus(w, 'u1').tokens;
+  const by = Object.fromEntries(tok.tasks.map((t) => [t.id, [t.total, t.coverage, t.sessions]]));
+  assert.deepEqual(by, { T1: [12623, 'complete', 1], T2: [10050, 'complete', 1], T3: [null, 'unavailable', 1] });
+  assert.equal(tok.coverage, 'partial');
+  assert.ok(journal(p, 'u1').some((e) => e.type === 'usage' && e.task === 'T3' && e.coverage === 'unavailable'));
+});
+
+test('4.6: an environment fault (launcher exit 127) records no usage gap', () => {
+  const p = project();
+  const r = spawnSync(process.execPath, [DRIVER, 'start', '--plan', PLAN, '--run', 'u2', '--launcher', 'exit 127', '--json'], { cwd: p.dir, encoding: 'utf8', env: ENV });
+  const w = wt(p, 'u2');
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  assert.ok(journal(p, 'u2').some((e) => e.type === 'exited' && e.envFault));
+  assert.ok(!loadLedgerEvents(w, 'u2').some((e) => e.type === 'usage'), 'no session ran, so no unavailable session');
+});
+
+const loadLedgerEvents = (w, id) => readFileSync(ledger(w, id), 'utf8').trim().split('\n').map((l) => JSON.parse(l));

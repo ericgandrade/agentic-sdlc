@@ -88,6 +88,9 @@ Stall (D9): no change of the activity signature (session output, worktree mtimes
 --stall-min (default ${DEFAULTS.stallMin}) or a session longer than --session-min (default ${DEFAULTS.sessionMin}) → the
 process group is killed and the attempt counts; --max-attempts (default ${DEFAULTS.maxAttempts}) spent → halt budget.
 Exit 126/127 or a launcher that cannot start is an environment fault (D3): paused, no attempt used.
+Tokens: the launcher copies the host transcript to $SDLC_TRANSCRIPT_FILE or writes {input, output, cacheRead,
+cacheWrite} to $SDLC_USAGE_FILE; after each session the driver runs run-ledger usage. No file → that session
+is recorded unavailable (never 0). The default launcher writes neither yet.
 The driver never pushes, never acknowledges a halt and calls run-ledger finish only when every plan task is done.
 Report: .agentic-sdlc/runs/<id>/report.md and report.json (main checkout) at every stop; lock
 .agentic-sdlc/runs/driver.lock (pid + run; a dead pid needs --steal-stale).
@@ -488,9 +491,10 @@ function session(ctx, intent) {
   const briefFile = join(sdir, `${n}-${intent.task}.brief.md`);
   const text = brief(ctx, intent.task);
   atomicWrite(briefFile, text);
+  const usage = usageFiles(ctx, n, intent.task);
   const env = sessionEnv(process.env, ctx.state.passEnv, ctx.state.adapter, {
     SDLC_RUN: ctx.id, SDLC_TASK: intent.task, SDLC_BRIEF_FILE: briefFile, SDLC_SCRIPTS: SCRIPTS, SDLC_MAIN: ctx.main,
-    SDLC_DRIVER: '1', AGENTIC_SDLC_HOST: ctx.state.adapter,
+    SDLC_DRIVER: '1', AGENTIC_SDLC_HOST: ctx.state.adapter, SDLC_TRANSCRIPT_FILE: usage.transcript, SDLC_USAGE_FILE: usage.json,
   });
   const fd = openSync(logFile, 'a');
   const opts = { cwd: ctx.state.worktree, env, detached: true, stdio: ['pipe', fd, fd], windowsHide: true };
@@ -540,6 +544,29 @@ function session(ctx, intent) {
       done({ n: launchedLogged ? n : null, code, signal, stalled, timedOut, spawnError: launchedLogged ? spawnError : spawnError || 'launcher did not start' });
     });
   });
+}
+
+// Token telemetry (Task 4.6): the driver picks the paths (run dir in the main checkout, outside the worktree,
+// never read from session output). The launcher copies the host transcript to SDLC_TRANSCRIPT_FILE or writes
+// {input, output, cacheRead, cacheWrite} to SDLC_USAGE_FILE. Neither, or unparsable → the session is recorded
+// as unavailable; telemetry never stops the run.
+function usageFiles(ctx, n, task) {
+  const base = join(ctx.dir, 'sessions', `${n}-${task}.usage`);
+  return { transcript: `${base}.jsonl`, json: `${base}.json` };
+}
+
+async function ingestUsage(ctx, n, task) {
+  if (n == null) return; // the launcher never started: no session, no usage gap
+  const f = usageFiles(ctx, n, task);
+  const from = existsSync(f.transcript) ? f.transcript : existsSync(f.json) ? f.json : null;
+  const session = ['--task', task, '--session', `driver-${n}`];
+  let r = from ? await rl(ctx, ['usage', ...session, '--from', from]) : null;
+  if (!r || r.code !== EXIT.PASS) {
+    const why = r ? `usage file unreadable (run-ledger usage exit ${r.code ?? 'timeout'})` : 'launcher wrote no usage file';
+    r = await rl(ctx, ['usage', ...session, '--missing', why]);
+  }
+  const e = parseJson(r.out)?.event;
+  log(ctx, { type: 'usage', n, task, code: r.code, coverage: e?.coverage ?? null });
 }
 
 // D2 ordered outcome contract for a task the ledger shows done. First failing rule decides.
@@ -633,6 +660,7 @@ async function loop(ctx, maxSessions) {
       if (alive(lastLaunch.pid)) killGroup(lastLaunch.pid, 'SIGKILL');
       const intent = ctx.records.filter((r) => r.type === 'intent' && r.task === lastLaunch.task).at(-1);
       log(ctx, { type: 'exited', n: lastLaunch.n, task: lastLaunch.task, code: null, lost: true });
+      await ingestUsage(ctx, lastLaunch.n, lastLaunch.task);
       const v = await settle(ctx, intent, { code: null, lost: true });
       if (v !== null) return v;
       continue;
@@ -698,6 +726,8 @@ async function loop(ctx, maxSessions) {
       code: s.code ?? null, signal: s.signal ?? null, stalled: !!s.stalled, timedOut: !!s.timedOut,
       envFault: !!(s.spawnError || s.code === 126 || s.code === 127),
     });
+    // An environment fault (D3) ran no agent: no session, so no usage gap that would block max_tokens.
+    if (!(s.spawnError || s.code === 126 || s.code === 127)) await ingestUsage(ctx, s.n, next);
     const v = await settle(ctx, intent, s);
     if (v !== null) return v;
   }

@@ -11,7 +11,7 @@ The router Module Index (`SKILL.md`) lists the modules a Standard work item load
 | skill `security-hardening` | Regulated work; SSDF mapping |
 | `templates/ci/agentic-sdlc.yml`, `ci/gitlab-ci.yml`, `ci/security.yml`, `CODEOWNERS`, `host-config/` | `project-context` CI and enforcement setup |
 | `scripts/spec-lint.mjs`, `plan-graph.mjs`, `approval-check.mjs`, `audit-export.mjs` | Before Specify / Design sign-off; CI; audit |
-| `scripts/preflight.mjs`, `run-ledger.mjs` | Build start; unattended runs; each loop round |
+| `scripts/preflight.mjs`, `run-ledger.mjs` | Build start; unattended runs; each loop round; after each session (usage) |
 | `scripts/run-driver.mjs` (imports `run-ledger.mjs`, `guard.mjs`, `dod-gate.mjs`) | Unattended run across sessions, on explicit request only (`autonomous.md` §9) |
 | `scripts/dod-gate.mjs`, `evidence.mjs`, `trace-check.mjs` | Completion claims; before Reviewer GO and Test sign-off; CI |
 | `scripts/status.mjs`, `doctor.mjs`, `guard.mjs` | Router Step 0; setup check; host hooks |

@@ -3,7 +3,7 @@
 // FAKE_PLAN = JSON {"T1": "<mode>", "*": "<mode>"} and FAKE_OUT = a directory for observations.
 // Modes: good · hang · noop · claim-done-no-change · touch-protected · push · abort-after.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const { SDLC_RUN: run, SDLC_TASK: task, SDLC_SCRIPTS: scripts, FAKE_OUT: out } = process.env;
@@ -13,6 +13,11 @@ mkdirSync(out, { recursive: true });
 appendFileSync(join(out, 'sessions.log'), `${task} ${mode}\n`);
 writeFileSync(join(out, `env-${task}.json`), JSON.stringify(Object.keys(process.env).sort()));
 writeFileSync(join(out, `gitcfg-${task}.json`), JSON.stringify(Object.entries(process.env).filter(([k]) => k.startsWith('GIT_'))));
+// Usage hand-off (Task 4.6): FAKE_USAGE = JSON {"T1": "<fixture>"}; a .jsonl transcript goes to
+// SDLC_TRANSCRIPT_FILE, anything else to SDLC_USAGE_FILE. A task without an entry writes nothing.
+writeFileSync(join(out, `usage-paths-${task}.json`), JSON.stringify([process.env.SDLC_TRANSCRIPT_FILE, process.env.SDLC_USAGE_FILE]));
+const usageFixture = JSON.parse(process.env.FAKE_USAGE || '{}')[task];
+if (usageFixture) copyFileSync(usageFixture, usageFixture.endsWith('.jsonl') ? process.env.SDLC_TRANSCRIPT_FILE : process.env.SDLC_USAGE_FILE);
 
 const rl = (...args) => spawnSync(process.execPath, [join(scripts, 'run-ledger.mjs'), ...args, '--run', run], { encoding: 'utf8' });
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
