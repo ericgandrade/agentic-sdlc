@@ -1,0 +1,73 @@
+name: Skill evals (opt-in)
+
+# Manual only: never runs on pull requests or pushes. Needs the ANTHROPIC_API_KEY secret; without it every step is skipped.
+on:
+  workflow_dispatch:
+    inputs:
+      runs_per_query:
+        description: Runs per trigger query (cost scales linearly)
+        default: '1'
+      threshold:
+        description: Minimum trigger pass rate per skill (0..1)
+        default: '0.8'
+      model:
+        description: Model id for claude -p (empty = CLI default)
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  trigger-evals:
+    name: Trigger evals (agentic-sdlc bundle)
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      RUNS: ${{ inputs.runs_per_query }}
+      THRESHOLD: ${{ inputs.threshold }}
+      MODEL: ${{ inputs.model }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip notice
+        if: env.ANTHROPIC_API_KEY == ''
+        run: echo "::notice::ANTHROPIC_API_KEY is not set; model-run evals skipped."
+      - uses: actions/setup-node@v4
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          node-version: '20'
+      - uses: actions/setup-python@v5
+        if: env.ANTHROPIC_API_KEY != ''
+        with:
+          python-version: '3.11'
+      - name: Install Claude Code CLI
+        if: env.ANTHROPIC_API_KEY != ''
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Run trigger evals on the 20 bundle skills
+        if: env.ANTHROPIC_API_KEY != ''
+        working-directory: skills/skill-creator
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/.claude" "$GITHUB_WORKSPACE/eval-results"
+          MODEL_ARGS=()
+          if [ -n "$MODEL" ]; then MODEL_ARGS=(--model "$MODEL"); fi
+          for s in $(node -p "require(process.env.GITHUB_WORKSPACE + '/bundles.json').bundles['agentic-sdlc'].skills.join(' ')"); do
+            echo "::group::$s"
+            if PYTHONPATH=. python -m scripts.run_eval \
+                --eval-set "../$s/evals/trigger-eval.json" --skill-path "../$s" \
+                --runs-per-query "$RUNS" --num-workers 8 --timeout 90 "${MODEL_ARGS[@]}" \
+                > "$RUNNER_TEMP/$s.json"; then
+              mv "$RUNNER_TEMP/$s.json" "$GITHUB_WORKSPACE/eval-results/$s.json"
+            else
+              echo "::warning::runner failed for $s (eval-check reports EV07)"
+            fi
+            echo "::endgroup::"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always() && env.ANTHROPIC_API_KEY != ''
+        with:
+          name: trigger-eval-results
+          path: eval-results/
+          if-no-files-found: warn
+      - name: Gate on pass rate
+        if: env.ANTHROPIC_API_KEY != ''
+        run: node skills/agentic-sdlc/scripts/eval-check.mjs --results eval-results --threshold "$THRESHOLD"

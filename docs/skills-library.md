@@ -258,7 +258,7 @@ Important:
 ### 🛠️ Development & Automation
 | Skill | Version | Purpose |
 |-------|---------|---------|
-| **skill-creator** | v2.1.0 | Automate skill creation with guided workflow |
+| **skill-creator** | v2.2.0 | Automate skill creation with guided workflow |
 
 
 ## 🎯 Curated Bundles

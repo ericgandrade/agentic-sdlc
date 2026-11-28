@@ -420,6 +420,13 @@ Behaviour:
 - `examples/paths/` holds 6 cases whose `path-score` blocks are run by the test; the paths.md §2 scored-examples table is pinned too.
 - Wired into issue-triage Step 5, paths.md §1/§4, the router Step 1 and the CI spec job (`--from-spec --diff`, guarded, base-branch checker).
 
+**Task 4.7 implementation notes (recorded while executing):**
+- Scope (owner decision: no external tests, no model or API key in CI): trigger evals only. Pass rates are not published. The retire rule is guidance in `skill-creator/SKILL.md` Step 4.3. No skill was retired. Nothing runs `evals.json` output evals or compares a skill with the bare model in CI; that needs the with/without-skill grading workflow.
+- Runner fix: `run_eval.py` kept only the first tool call, so `ToolSearch`/`Bash`/`Glob` first meant 0/12 positives on `project-context`. `TriggerDetector` now reads to the final `result` event or the timeout. Matching is exact: temporary command, bare name or `<plugin>:<skill>` for `Skill`; command file or `/<skill>/SKILL.md` for `Read`. `--eval-set` takes a list or `{"queries": [...]}`. Tested with 11 stdlib `unittest` cases on recorded stream-json fixtures.
+- `eval-check.mjs` (EV01–EV07) needs no model. Floors: 3 evals; 16 trigger queries; each side ≥ 25%, so an always/never-trigger description scores ≤ 0.75 < 0.8. Floors fail only skills in the `agentic-sdlc` bundle; `agent-skill-discovery` and `skill-creator` (2 evals each) are listed only.
+- `--results <dir> --threshold 0.8` reads runner output; EV06 fails a pass rate under the threshold, EV07 a bundle skill with no result file.
+- Opt-in model run: `.github/workflows/evals.yml`, `workflow_dispatch` only, every step skipped when `ANTHROPIC_API_KEY` is unset; never on PR or push.
+
 ## Phase 5 · v3.4.0 (more than 90 days)
 
 | # | Task | Notes |

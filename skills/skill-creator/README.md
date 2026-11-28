@@ -140,7 +140,13 @@ See `references/claude-superskills-conventions.md` for the complete rules.
 
 ## Based On
 
-This skill is built on the [Anthropic official skill-creator](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/skill-creator) — the same scripts, agents, and eval-viewer are included verbatim. The SKILL.md has been adapted to add claude-superskills conventions (all-8-platforms coverage, frontmatter rules, skill output path, version management checklist) while keeping the full Anthropic workflow intact.
+This skill is built on the [Anthropic official skill-creator](https://github.com/anthropics/claude-plugins-official/tree/main/plugins/skill-creator) — the same scripts, agents, and eval-viewer are included verbatim, except the trigger-eval changes listed under v2.2. The SKILL.md has been adapted to add claude-superskills conventions (all-8-platforms coverage, frontmatter rules, skill output path, version management checklist) while keeping the full Anthropic workflow intact.
+
+## What's New in v2.2
+
+- **Trigger detection fix** — `scripts/run_eval.py` keeps scanning tool calls until the run ends, so a `ToolSearch`, `Bash` or `Glob` call before `Skill` no longer scores a positive query as not triggered
+- **Eval-set shapes** — `--eval-set` accepts a JSON list or the `{"queries": [...]}` object used by `evals/trigger-eval.json`
+- **Unit tests** — `scripts/tests/` (stdlib `unittest`, recorded stream-json fixtures, no `claude` process): `PYTHONPATH=. python3 -m unittest discover -s scripts/tests -t .` from this folder
 
 ## What's New in v2.0
 
@@ -157,10 +163,10 @@ This skill is built on the [Anthropic official skill-creator](https://github.com
 
 | Field | Value |
 |-------|-------|
-| Version | 2.1.0 |
+| Version | 2.2.0 |
 | Author | Eric Andrade |
 | Created | 2025-02-01 |
-| Updated | 2026-03-19 |
+| Updated | 2026-11-28 |
 | Platforms | All 8 platforms |
 | Category | meta |
 | Tags | automation, scaffolding, skill-creation, evals, benchmarking, description-optimization |
