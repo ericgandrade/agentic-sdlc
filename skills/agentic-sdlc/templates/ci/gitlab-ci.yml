@@ -117,6 +117,7 @@ agentic-sdlc-spec:
       [ -s spec-dirs.txt ] || echo "No spec touched or named (Quick path or code-only change)."
       # Extensions (references/extension-interface.md): exits 0 when .agentic-sdlc/extensions/ is absent.
       if [ -f "$GATE_BIN/ext-check.mjs" ]; then node "$GATE_BIN/ext-check.mjs" || status=$?; else echo "NOTICE: ext-check.mjs not vendored"; fi
+      if [ -f "$GATE_BIN/ext-shims.mjs" ]; then node "$GATE_BIN/ext-shims.mjs" --check || status=$?; else echo "NOTICE: ext-shims.mjs not vendored"; fi
       exit $status
 
 agentic-sdlc-approvals:

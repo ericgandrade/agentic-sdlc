@@ -420,6 +420,14 @@ Behaviour:
 - `examples/paths/` holds 6 cases whose `path-score` blocks are run by the test; the paths.md §2 scored-examples table is pinned too.
 - Wired into issue-triage Step 5, paths.md §1/§4, the router Step 1 and the CI spec job (`--from-spec --diff`, guarded, base-branch checker).
 
+**Task 4.3 implementation notes (recorded while executing):**
+- Interface 1.1.0 (minor): new point `agents` (kind `agent`, marker in `references/agents.md`), optional manifest `trigger`, and rules EX08 (brief shape) and EX09 (no human-reserved authority; core `## Never` kept). `^1.0.0` extensions still pass (tested).
+- EX09 scans only `## May do` and `## Tools`, for grant verb phrases. On the shipped briefs it refuses exactly Developer (attended push) and Release Engineer (deploy) as overrides: an extension adds checks and never grants authority.
+- Without the core skill directory (a vendored bin), the grant scan and the new-agent rule still run. A `CORE_AGENTS` list, drift-tested, marks core overrides whose `## Never` cannot be compared there.
+- `checkExtensions` adds a per-extension `valid` flag; `ext-shims` and `status --topic extensions` use it to separate valid from refused extensions.
+- `ext-shims` output is deterministic (sorted, LF, no timestamp). With no valid extension no shim is expected, so `--check` passes in repos without extensions; the CI templates run it in the spec job.
+- `customize` resolves from the current directory like `ext-check`. `--force --from` re-pins and keeps the version, interface and trigger.
+
 **Task 4.6 implementation notes (recorded while executing):**
 - `run-ledger usage` reads only a usage file it is given (a Claude Code transcript or generic JSON) and never estimates. Absence is labelled `unavailable`, never 0.
 - `max_tokens` counts host usage only and is enforced only when coverage is complete; otherwise it is reported as not enforceable. The self-reported `--tokens` counter is no longer enforced.

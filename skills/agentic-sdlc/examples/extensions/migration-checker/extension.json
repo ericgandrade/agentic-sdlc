@@ -1,0 +1,10 @@
+{
+  "name": "migration-checker",
+  "version": "0.1.0",
+  "interface": "^1.1.0",
+  "kind": "agent",
+  "entry": "agent.md",
+  "attachesTo": "agents",
+  "trigger": "The diff adds or changes a database migration",
+  "sha256": "a6fad1c3860f328e4408d7e8eb37cf72ddfb5ea43fe310eedb4f09350175042f"
+}

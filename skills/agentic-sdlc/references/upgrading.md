@@ -11,7 +11,15 @@ Load this file when the installed skill version changes or `doctor` reports a wa
 
 `.agentic-sdlc/config.json`, `adoption.md`, `runs/`, `extensions/` and the text outside the AGENTS.md markers are never changed by an upgrade.
 
-## 3.1.0
+## 3.2.0
+
+**Extension interface 1.1.0 (minor, backward compatible).** Every extension pinned to `^1.0.0` still passes `ext-check`; nothing to migrate for existing extensions.
+
+- New point `agents` (kind `agent`, marker `<!-- ext:agents -->` in `references/agents.md`) with the optional manifest field `trigger`, and rules EX08 (brief shape) and EX09 (no push, merge, deploy, approval or sign-off authority; core `## Never` items kept).
+- New scripts: `ext-shims.mjs` (per-host shims under `.agentic-sdlc/extensions/.shims/`, `--check` for drift in CI) and `customize.mjs` (extension skeletons). `status.mjs --topic extensions` lists the installed and refused extensions.
+
+**Migrate:** re-vendor; when the project has extensions, run `node .agentic-sdlc/bin/ext-shims.mjs` and commit `.agentic-sdlc/extensions/.shims/`, or the CI step `ext-shims --check` fails on missing shims.
+
 
 **Behaviour changes (minor release, migration path below):**
 

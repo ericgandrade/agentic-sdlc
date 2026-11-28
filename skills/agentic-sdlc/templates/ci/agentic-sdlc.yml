@@ -8,6 +8,7 @@
 #   agentic-sdlc/dod        every sdlc-dod command + the coverage floor
 #   agentic-sdlc/spec       spec-lint --check-approval on every spec the PR touches or names,
 #                           then ext-check on .agentic-sdlc/extensions/ (passes when there are none)
+#                           and ext-shims --check (the committed per-host shims match the extensions)
 #   agentic-sdlc/approvals  plan-graph --check --check-approval on the same folders, then
 #                           approval-check on them with the PR body and the PR author
 #   agentic-sdlc/trace      trace-check on the same folders with the PR body (pull requests only);
@@ -198,6 +199,11 @@ jobs:
           set -euo pipefail
           bin="${GATE_BIN:-$SDLC_BIN}"
           if [ -f "$bin/ext-check.mjs" ]; then node "$bin/ext-check.mjs"; else echo "::notice::ext-check.mjs not vendored"; fi
+      - name: ext-shims --check (per-host shims match the extensions; passes when there are none)
+        run: |
+          set -euo pipefail
+          bin="${GATE_BIN:-$SDLC_BIN}"
+          if [ -f "$bin/ext-shims.mjs" ]; then node "$bin/ext-shims.mjs" --check; else echo "::notice::ext-shims.mjs not vendored"; fi
 
   approvals:
     name: agentic-sdlc/approvals
