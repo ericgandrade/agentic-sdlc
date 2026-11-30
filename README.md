@@ -194,13 +194,22 @@ The rules are backed by dependency-free Node scripts, among them `spec-lint` and
 
 ## How it compares
 
-We scored the method against nine well-known approaches under a scoring methodology that was written and locked before any scoring.
+We studied nine well-known approaches, fixed a scoring methodology before scoring anything, and let the scores decide what to build. Every rule, scorecard and audit is published.
 
-![Bar chart of baseline scores for ten methods: Agentic SDLC 88.5 in first place, AWS AI-DLC 68.6, Agile V 67.0, BMad Method 66.8, Addy Osmani agent-skills 57.6, Superpowers 56.0, AWS Kiro 44.4, Matt Pocock skills 43.8, GitHub Spec Kit 43.2, OpenSpec 38.8](docs/assets/scores.svg)
+![How we built it: research, a frozen scoring method, a failed first round at 53.2, gap closure, a self-assessed second round at 88.5, an end-to-end trial, and an independent re-score of the built method at 85.0 in first place](docs/assets/journey.svg)
+
+1. **Research and frozen rules.** Nine leading methods studied; 16 weighted criteria with written level anchors, hashed before any scoring ([methodology](docs/research/scoring/methodology.md)).
+2. **Round 1: 53.2, sixth of ten.** That showed exactly what was missing.
+3. **Round 2: 88.5.** A self-assessment of a partly built design.
+4. **Round 3: 85.0, first of ten, 16.4 points ahead.** An independent re-score of the released v3.0.1: two new scorers who never saw the earlier result (calibrated first on BMad), a red team, and four extra lenses ([round 3](docs/research/scoring/round3-independent/)). It also showed what was still missing, chiefly portability and extensibility, which v3.1 and v3.2 addressed.
+
+The current release (v3.2.0) has not yet been re-scored in public; the next independent round will measure it.
+
+![Bar chart of baseline scores for ten methods, round 3: Agentic SDLC 85.0 in first place, AWS AI-DLC 68.6, Agile V 67.0, BMad Method 66.8, Addy Osmani agent-skills 57.6, Superpowers 56.0, AWS Kiro 44.4, Matt Pocock skills 43.8, GitHub Spec Kit 43.2, OpenSpec 38.8](docs/assets/scores.svg)
 
 | Method | Score | Strongest at | Where it is lighter |
 |---|---:|---|---|
-| **Agentic SDLC** | **88.5** | Spec quality, verification, review, loop control, release and operations | Ease of adoption, portability |
+| **Agentic SDLC** (v3.0.1, round 3) | **85.0** | Spec quality, review, loop control, task graphs, context management | Portability (no extension interface then), heaviest default path |
 | [AWS AI-DLC](https://github.com/awslabs/aidlc-workflows) | 68.6 | Evidence bound to commits, context management | Heavy to start, needs its own runtime |
 | [Agile V](https://agile-v.org) | 67.0 | Verification, portability, human governance | Little on release and learning |
 | [BMad Method](https://github.com/bmad-code-org/BMAD-METHOD) | 66.8 | Easiest to adopt | Security opt-in, ends at a local commit |
@@ -211,13 +220,13 @@ We scored the method against nine well-known approaches under a scoring methodol
 | [GitHub Spec Kit](https://github.com/github/spec-kit) | 43.2 | Three commands to start, 40+ agents | Tests optional, weak review |
 | [OpenSpec](https://github.com/Fission-AI/OpenSpec) | 38.8 | Precise change specs | Little traceability or security |
 
-![Dot plot of the 16 criteria: the Agentic SDLC leads on 8, ties on 5 and is behind on ease of adoption, human governance and portability](docs/assets/criteria.svg)
+![Dot plot of the 16 criteria, round 3: the Agentic SDLC leads on 8, ties on 4 and is behind on ease of adoption, code quality, verification and portability](docs/assets/criteria.svg)
 
-**How to read these numbers.** It is our own evaluation: 16 criteria with evidence-based levels, five weightings, two AI scorers per method and a red-team audit. It compares documented and shipped mechanisms, not productivity in the field. The score above was measured on an earlier build of the method. This is how the numbers were produced:
+**How to read these numbers.** It is our evaluation: our methodology, AI agents as scorers, no external review. Round 3 scorers were new and never saw our earlier self-score, but the round was still briefed by us, and the Agentic SDLC was built after, and against, this published rubric; the other nine were not. The score compares documented and shipped mechanisms on a reference scenario, not productivity in the field. Treat it as a reproducible standard you can check, not as a verdict.
 
-![How we built it: research, a frozen scoring method, a failed first round at 53.2, gap closure, a second round at 88.5, and an end-to-end trial](docs/assets/journey.svg)
+**Use the same yardstick on your method.** The [methodology](docs/research/scoring/methodology.md), the [scorer brief](docs/research/scoring/evaluator-agent.md), the [lenses rubric](docs/research/scoring/round3-independent/rubric-v2.pt-BR.md) and every scorecard are in this repository. If you think we scored a method wrong, open an issue with the file and line that shows it.
 
-Methodology, every scorecard and the audits: [research](docs/research/) · [results](docs/research/scoring/results.md).
+Methodology, every scorecard and the audits: [research](docs/research/) · [round 3](docs/research/scoring/round3-independent/) · [rounds 1–2](docs/research/scoring/results.md).
 
 ## Supported AI tools
 
